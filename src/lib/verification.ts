@@ -10,7 +10,7 @@
 // within the VCVio/ArkLib stack (Mathlib is assumed sound). Phase 2 (CollectAxioms)
 // makes these exact.
 
-import type { Graph, Library } from './graph'
+import type { GNode, Graph, Library } from './graph'
 
 export interface Tally {
   total: number
@@ -125,6 +125,38 @@ export interface VerificationReport {
 }
 
 const emptyTally = (): Tally => ({ total: 0, clean: 0, tainted: 0, withSorry: 0 })
+
+/**
+ * The sorry-bearing modules in `id`'s forward import closure (excluding itself)
+ * — i.e. the upstream blockers that taint it. For a clean module this is empty;
+ * for a tainted one it is exactly what must be proven to make it trustworthy.
+ * Heaviest (most sorries) first. Cheap enough to run per detail-panel render.
+ */
+export function upstreamBlockers(graph: Graph, id: string): GNode[] {
+  const imports = new Map<string, string[]>()
+  for (const n of graph.nodes) imports.set(n.id, [])
+  for (const e of graph.edges) imports.get(e.source)?.push(e.target)
+  const seen = new Set<string>([id])
+  const queue = [id]
+  while (queue.length) {
+    const cur = queue.pop()
+    if (cur === undefined) continue
+    for (const t of imports.get(cur) ?? []) {
+      if (!seen.has(t)) {
+        seen.add(t)
+        queue.push(t)
+      }
+    }
+  }
+  const node = new Map(graph.nodes.map((n) => [n.id, n]))
+  const blockers: GNode[] = []
+  for (const x of seen) {
+    if (x === id) continue
+    const n = node.get(x)
+    if (n && n.sorryCount > 0) blockers.push(n)
+  }
+  return blockers.sort((a, b) => b.sorryCount - a.sorryCount || a.id.localeCompare(b.id))
+}
 
 /** Reverse adjacency: module id → the modules that import it. */
 function importersOf(g: Graph): Map<string, string[]> {

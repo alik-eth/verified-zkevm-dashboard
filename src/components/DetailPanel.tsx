@@ -11,6 +11,7 @@ import {
   type Graph,
   type GroupNode,
 } from '#/lib/graph'
+import { upstreamBlockers } from '#/lib/verification'
 
 export type Selection =
   | { kind: 'module'; node: GNode }
@@ -110,6 +111,7 @@ function ModuleDetail({
 }) {
   const tint = libColor(n.library)
   const gh = githubLink(meta, n)
+  const blockers = upstreamBlockers(graph, n.id)
   const byId = new Map(graph.nodes.map((x) => [x.id, x]))
   const imports = graph.edges
     .filter((e) => e.source === n.id)
@@ -142,11 +144,13 @@ function ModuleDetail({
         <Row
           k="status"
           v={
-            n.status === 'sorry'
+            n.taint === 'sorry'
               ? `${n.sorryCount} sorry/admit`
-              : 'no textual sorry (heuristic)'
+              : n.taint === 'tainted'
+                ? 'rests on a sorry'
+                : 'proven to the root'
           }
-          tint={n.status === 'sorry' ? C.bad : C.ok}
+          tint={n.taint === 'sorry' ? C.bad : n.taint === 'tainted' ? C.blueprint : C.ok}
         />
         {n.sorries.length > 0 && (
           <div className="flex flex-col py-1">
@@ -183,6 +187,33 @@ function ModuleDetail({
               </div>
             ))}
           </div>
+        )}
+        {blockers.length > 0 ? (
+          <div className="py-1">
+            <div className="eyebrow mb-1.5">unproven upstream · {blockers.length}</div>
+            <p className="mb-1.5 text-[10px] leading-snug text-[var(--ink-faint)]">
+              {n.taint === 'sorry'
+                ? 'this module also rests on these unproven dependencies'
+                : 'prove these to make this module trustworthy'}{' '}
+              — tap to jump.
+            </p>
+            <div className="flex flex-col">
+              {blockers.slice(0, 8).map((b) => (
+                <BlockerRow key={b.id} node={b} onNavigate={onNavigate} />
+              ))}
+              {blockers.length > 8 && (
+                <div className="px-1 py-1 text-[10px] text-[var(--ink-faint)]">
+                  +{blockers.length - 8} more upstream
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          n.taint === 'sorry' && (
+            <p className="py-1 text-[11px]" style={{ color: C.ok }}>
+              ✓ no unproven dependencies — closeable now.
+            </p>
+          )
         )}
         <Row
           k="blueprint"
@@ -307,6 +338,36 @@ function GroupDetail({
         </button>
       </div>
     </>
+  )
+}
+
+// --- upstream blockers (the sorries that taint this module) ------------------
+
+function BlockerRow({
+  node,
+  onNavigate,
+}: {
+  node: GNode
+  onNavigate: (moduleId: string) => void
+}) {
+  const leaf = node.id.split('.').slice(-2).join('.')
+  return (
+    <button
+      onClick={() => onNavigate(node.id)}
+      title={node.id}
+      className="flex items-center gap-2 border-b border-[var(--hairline)] py-1 text-left text-[11px]"
+    >
+      <span
+        className="dot shrink-0"
+        style={{ color: libColor(node.library), background: libColor(node.library) }}
+      />
+      <span className="min-w-0 truncate text-[var(--ink-dim)] hover:text-[var(--ink)]">
+        {leaf}
+      </span>
+      <span className="ml-auto shrink-0 tabular text-[10px]" style={{ color: C.bad }}>
+        {node.sorryCount}◆
+      </span>
+    </button>
   )
 }
 
