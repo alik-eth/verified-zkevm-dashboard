@@ -160,31 +160,33 @@ export function Dashboard({ graph }: { graph: Graph }) {
 
       {/* HUD overlay */}
       <div className="pointer-events-none absolute inset-0 z-20">
-        {/* top bar */}
-        <div className="panel reveal pointer-events-auto absolute inset-x-3 top-3 flex items-center justify-between gap-4 px-2 py-1.5">
+        {/* top-left — brand + KPIs */}
+        <div className="panel reveal pointer-events-auto absolute left-3 top-3">
           <HeaderBar meta={graph.meta} />
-          <div className="flex items-center gap-3 pr-2">
-            <LensSwitcher lens={lens} onChange={setLensId} />
-            <div className="w-[230px]">
-              <SearchBox
-                inputRef={searchRef}
-                value={search}
-                onChange={(v) => {
-                  setSearch(v)
-                  if (!v.trim()) setSearchCount(null)
-                }}
-                count={searchCount}
-              />
-            </div>
-            <button
-              className="help-fab"
-              onClick={() => setHelpOpen(true)}
-              aria-label="How to navigate"
-              title="How to navigate (?)"
-            >
-              ?
-            </button>
+        </div>
+
+        {/* top-right — lens · search · help */}
+        <div className="panel reveal pointer-events-auto absolute right-3 top-3 flex items-center gap-3 px-2.5 py-2">
+          <LensSwitcher lens={lens} onChange={setLensId} />
+          <div className="w-[230px]">
+            <SearchBox
+              inputRef={searchRef}
+              value={search}
+              onChange={(v) => {
+                setSearch(v)
+                if (!v.trim()) setSearchCount(null)
+              }}
+              count={searchCount}
+            />
           </div>
+          <button
+            className="help-fab"
+            onClick={() => setHelpOpen(true)}
+            aria-label="How to navigate"
+            title="How to navigate (?)"
+          >
+            ?
+          </button>
         </div>
 
         {/* scope control */}
@@ -222,24 +224,24 @@ export function Dashboard({ graph }: { graph: Graph }) {
           />
         </div>
 
-        {/* detail panel — capped so a tall panel can't run under the legend */}
-        <div className="absolute right-3 top-[88px] flex max-h-[calc(100%-340px)] items-start">
-          <DetailPanel
-            meta={graph.meta}
-            graph={graph}
-            selection={selection}
-            onClose={() => setSelectedId(null)}
-            onDrill={drillInto}
-            onNavigate={focusModule}
-          />
-        </div>
-
-        {/* bottom-right: legend stacked above the commit hashes */}
-        <div className="absolute bottom-3 right-3 flex flex-col items-end gap-2">
-          <div className="pointer-events-auto">
+        {/* right column — detail panel (scrolls) above the legend + commit
+            hashes. One flex column, so a tall panel and the legend can never
+            overlap; the detail body owns the slack and scrolls within it. */}
+        <div className="absolute right-3 top-[88px] bottom-3 flex w-[330px] flex-col items-end gap-2">
+          <div className="flex min-h-0 w-full flex-1 justify-end">
+            <DetailPanel
+              meta={graph.meta}
+              graph={graph}
+              selection={selection}
+              onClose={() => setSelectedId(null)}
+              onDrill={drillInto}
+              onNavigate={focusModule}
+            />
+          </div>
+          <div className="pointer-events-auto shrink-0">
             <Legend lens={lens} />
           </div>
-          <div className="pointer-events-none text-right">
+          <div className="pointer-events-none shrink-0 text-right">
             <div className="eyebrow leading-relaxed">
               phase {graph.meta.phase} · {graph.meta.counts.imports.toLocaleString()} edges
               <br />

@@ -19,37 +19,40 @@ export function HeaderBar({ meta }: { meta: GMeta }) {
   const blueprint = s.VCVio.blueprintModules + s.ArkLib.blueprintModules
 
   return (
-    <header className="reveal pointer-events-auto flex items-center gap-5 px-5 py-3">
-      <div className="flex items-center gap-3">
-        <Logo />
-        <div className="leading-tight">
-          <div className="tk text-[13px] text-[var(--ink)]">Proof Console</div>
-          <div className="eyebrow">Verified·zkEVM — VCVio × ArkLib</div>
+    <header className="flex items-center gap-3 px-4 py-2.5">
+      <Logo />
+      <div className="leading-tight">
+        <div className="tk text-[13px] text-[var(--ink)]">Proof Console</div>
+        <div className="eyebrow">Verified·zkEVM — VCVio × ArkLib</div>
+        {/* compact scale stats — shown only where the row has room (≥ xl) so the
+            brand panel and the right-hand controls panel never collide */}
+        <div className="mt-1.5 hidden items-center gap-x-2.5 xl:flex">
+          <Stat value={totalModules} label="mod" tint={C.vcvio} />
+          <Sep />
+          <Stat value={totalDecls} label="decl" tint={C.arklib} />
+          <Sep />
+          <Stat value={sorryModules} label="sorry" tint={C.bad} />
+          <Sep />
+          <Stat value={blueprint} label="bp" tint={C.blueprint} />
         </div>
-      </div>
-
-      <div className="ml-3 hidden h-9 w-px bg-[var(--hairline)] md:block" />
-
-      <div className="hidden items-stretch gap-6 md:flex">
-        <Kpi label="modules" value={totalModules} tint={C.vcvio} />
-        <Kpi label="declarations" value={totalDecls} tint={C.arklib} />
-        <Kpi label="modules w/ sorry" value={sorryModules} tint={C.bad} />
-        <Kpi label="blueprint" value={blueprint} tint={C.blueprint} />
-        <Kpi label="cross-lib imports" value={meta.summary.crossLibEdges} tint={C.ok} />
       </div>
     </header>
   )
 }
 
-function Kpi({ label, value, tint }: { label: string; value: number; tint: string }) {
+function Stat({ value, label, tint }: { value: number; label: string; tint: string }) {
   return (
-    <div className="flex flex-col justify-center gap-1">
-      <span className="kpi-num tabular" style={{ color: tint }}>
+    <span className="flex items-baseline gap-1 text-[11px]">
+      <span className="tabular font-[var(--display)] font-semibold" style={{ color: tint }}>
         {value.toLocaleString()}
       </span>
-      <span className="kpi-label">{label}</span>
-    </div>
+      <span className="text-[var(--ink-faint)]">{label}</span>
+    </span>
   )
+}
+
+function Sep() {
+  return <span className="text-[var(--ink-faint)] opacity-40">·</span>
 }
 
 function Logo() {
