@@ -27,7 +27,7 @@ export function DetailPanel({
   if (!selection) return null
 
   return (
-    <aside className="panel slidein pointer-events-auto flex w-[330px] flex-col overflow-hidden">
+    <aside className="panel slidein pointer-events-auto flex max-h-full w-[330px] flex-col overflow-hidden">
       {selection.kind === 'module' ? (
         <ModuleDetail meta={meta} n={selection.node} onClose={onClose} />
       ) : (

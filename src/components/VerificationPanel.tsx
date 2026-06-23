@@ -71,16 +71,8 @@ export function VerificationPanel({
           <LibRow name="ArkLib" tally={report.byLib.ArkLib} />
         </Section>
 
-        <Section title="Layering health">
-          <Check
-            ok={report.layering.violations === 0}
-            label={
-              report.layering.violations === 0
-                ? 'Direction OK — VCVio never imports ArkLib'
-                : `${report.layering.violations} reverse violation(s)`
-            }
-          />
-          <div className="kv border-0 pt-1.5">
+        <Section title="ArkLib → VCVio">
+          <div className="kv border-0">
             <span className="k">ArkLib bridges to VCVio</span>
             <span className="v tabular">{report.layering.arkDirect} modules</span>
           </div>
@@ -176,15 +168,6 @@ function Swatch({ c, t }: { c: string; t: string }) {
       <span className="dot" style={{ color: c, background: c }} />
       {t}
     </span>
-  )
-}
-
-function Check({ ok, label }: { ok: boolean; label: string }) {
-  return (
-    <div className="flex items-center gap-2 py-1 text-[12px]">
-      <span style={{ color: ok ? CLEAN : SORRY }}>{ok ? '✓' : '✗'}</span>
-      <span className="text-[var(--ink-dim)]">{label}</span>
-    </div>
   )
 }
 

@@ -23,6 +23,7 @@ interface Props {
   search: string
   selectedId: string | null
   onPick: (id: string | null, kind: Granularity) => void
+  onDrillNode: (id: string) => void
   onSearchCount: (n: number) => void
 }
 
@@ -48,6 +49,9 @@ export function GraphView(props: Props) {
   const fcoseRef = useRef(false)
   const cbRef = useRef(props.onPick)
   cbRef.current = props.onPick
+  const drillRef = useRef(props.onDrillNode)
+  drillRef.current = props.onDrillNode
+  const lastTapRef = useRef<{ id: string; t: number }>({ id: '', t: 0 })
   const [busy, setBusy] = useState(true)
   const [tip, setTip] = useState<Tip | null>(null)
 
@@ -85,7 +89,17 @@ export function GraphView(props: Props) {
       if (import.meta.env.DEV) window.__cy = cy
       cy.on('tap', 'node', (e) => {
         const n = e.target
-        cbRef.current(n.id(), n.hasClass('group') ? 'group' : 'module')
+        const id = n.id()
+        cbRef.current(id, n.hasClass('group') ? 'group' : 'module')
+        // double-tap = "enter" → drill into the cluster
+        const now = performance.now()
+        const last = lastTapRef.current
+        if (last.id === id && now - last.t < 350) {
+          drillRef.current(id)
+          lastTapRef.current = { id: '', t: 0 }
+        } else {
+          lastTapRef.current = { id, t: now }
+        }
       })
       cy.on('tap', (e) => {
         if (e.target === cy) cbRef.current(null, 'module')

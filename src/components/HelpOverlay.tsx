@@ -3,18 +3,19 @@ import { LENSES } from '#/lib/graph'
 
 const MOVES: Array<{ k: string; t: string }> = [
   { k: 'Lens', t: 'what you ask — recolors the graph (top-right)' },
-  { k: 'Scope', t: 'how deep — clusters ⇄ drill into a cluster ⇄ all (top-left)' },
-  { k: 'Select', t: 'click a node → detail panel + source links; its neighbours light up' },
+  { k: 'Enter', t: 'double-click a cluster to drill into it' },
+  { k: 'Back', t: 'press Esc (or the “clusters” pill) to go back up' },
+  { k: 'Select', t: 'single-click a node → detail panel + source links' },
   { k: 'Find', t: 'press / and type a module or theorem name to jump' },
 ]
 
 const KEYS: Array<{ k: string; t: string }> = [
+  { k: 'dbl-click', t: 'enter a cluster (drill in)' },
+  { k: 'Esc', t: 'back — clears search → selection → drill level' },
   { k: '/', t: 'focus search' },
-  { k: 'Esc', t: 'close this → clear search → deselect → close worklist' },
   { k: '?', t: 'toggle this help' },
   { k: 'scroll', t: 'zoom' },
   { k: 'drag', t: 'pan' },
-  { k: 'hover', t: 'peek a node (id · status · decls)' },
 ]
 
 export function HelpOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {

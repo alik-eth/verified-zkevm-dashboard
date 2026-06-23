@@ -54,20 +54,24 @@ export function Dashboard({ graph }: { graph: Graph }) {
         e.preventDefault()
         searchRef.current?.focus()
       } else if (e.key === 'Escape') {
+        // progressive "back": search → selection → drawers → drill → overview
         if (search) {
           setSearch('')
           setSearchCount(null)
           searchRef.current?.blur()
         } else if (selectedId) {
           setSelectedId(null)
-        } else if (worklistOpen) {
+        } else if (worklistOpen || tallyOpen) {
           setWorklistOpen(false)
+          setTallyOpen(false)
+        } else if (focusGroup || granularity === 'module') {
+          resetScope()
         }
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [helpOpen, search, selectedId, worklistOpen])
+  }, [helpOpen, search, selectedId, worklistOpen, tallyOpen, focusGroup, granularity])
 
   // ELK layered (flow) is reserved for the Architecture *overview* (≤72 group
   // nodes) where the top-down stack is the point. Drilling into a cluster can
@@ -120,6 +124,10 @@ export function Dashboard({ graph }: { graph: Graph }) {
     setWorklistOpen(false)
     setTallyOpen(false)
   }
+  function drillNode(id: string) {
+    // double-tapping a cluster enters it; modules are leaves (no-op)
+    if (granularity === 'group') drillInto(id)
+  }
   function toggleWorklist() {
     setWorklistOpen((v) => !v)
     setTallyOpen(false)
@@ -146,6 +154,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
         search={search}
         selectedId={selectedId}
         onPick={(id) => setSelectedId(id)}
+        onDrillNode={drillNode}
         onSearchCount={(n) => setSearchCount(n)}
       />
 
@@ -213,8 +222,8 @@ export function Dashboard({ graph }: { graph: Graph }) {
           />
         </div>
 
-        {/* detail panel */}
-        <div className="absolute right-3 top-[88px] bottom-3 flex max-h-[calc(100%-100px)] items-start">
+        {/* detail panel — capped so a tall panel can't run under the legend */}
+        <div className="absolute right-3 top-[88px] flex max-h-[calc(100%-340px)] items-start">
           <DetailPanel
             meta={graph.meta}
             selection={selection}
