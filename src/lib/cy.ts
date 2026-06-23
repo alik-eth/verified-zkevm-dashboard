@@ -40,6 +40,31 @@ interface ElkLayoutOptions extends BaseLayoutOptions {
   elk: Record<string, string>
 }
 
+/** fcose (force-directed, overlap-avoiding) options — not in cytoscape's union. */
+interface FcoseLayoutOptions extends BaseLayoutOptions {
+  name: 'fcose'
+  quality?: 'draft' | 'default' | 'proof'
+  randomize?: boolean
+  animate?: boolean
+  fit?: boolean
+  padding?: number
+  nodeDimensionsIncludeLabels?: boolean
+  uniformNodeDimensions?: boolean
+  packComponents?: boolean
+  nodeRepulsion?: number
+  idealEdgeLength?: number
+  edgeElasticity?: number
+  gravity?: number
+  gravityRange?: number
+  numIter?: number
+}
+
+/** Which optional layout extensions GraphView managed to register. */
+export interface LayoutExts {
+  elk: boolean
+  fcose: boolean
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
 // --- stylesheet ------------------------------------------------------------
@@ -67,7 +92,7 @@ export function stylesheet(): StylesheetJson {
       'text-valign': 'bottom',
       'text-halign': 'center',
       'text-margin-y': 4,
-      'min-zoomed-font-size': 9,
+      'min-zoomed-font-size': 5,
       'text-background-color': '#06080d',
       'text-background-opacity': 0.55,
       'text-background-padding': '2px',
@@ -139,7 +164,7 @@ function moduleSize(declCount: number, degree: number) {
   return clamp(12 + Math.sqrt(declCount) * 2.4 + Math.sqrt(degree) * 1.6, 12, 56)
 }
 function groupSize(moduleCount: number) {
-  return clamp(20 + Math.sqrt(moduleCount) * 8, 22, 96)
+  return clamp(18 + Math.sqrt(moduleCount) * 6, 20, 64)
 }
 
 export interface ElementBuild {
@@ -160,7 +185,7 @@ export function buildElements(b: ElementBuild): ElementDefinition[] {
           id: g.id,
           label: g.label,
           size: groupSize(g.moduleCount),
-          font: 11,
+          font: 13,
           color: C.dim,
           emph: 1,
           status: g.status,
@@ -294,48 +319,65 @@ export function highlightSearch(cy: Core, term: string): number {
 
 // --- layout ---------------------------------------------------------------
 
-export function layoutOptions(kind: LayoutKind, elkAvailable: boolean): LayoutOptions {
-  if (elkAvailable) {
-    const elk: Record<string, string> =
-      kind === 'flow'
-        ? {
-            algorithm: 'layered',
-            'elk.direction': 'DOWN',
-            'elk.layered.spacing.nodeNodeBetweenLayers': '64',
-            'elk.spacing.nodeNode': '34',
-            'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
-          }
-        : {
-            algorithm: 'stress',
-            'elk.stress.desiredEdgeLength': '95',
-            'elk.spacing.nodeNode': '40',
-          }
-    const opts: ElkLayoutOptions = {
-      name: 'elk',
-      nodeDimensionsIncludeLabels: false,
-      fit: true,
-      padding: 60,
-      animate: false,
-      elk,
-    }
-    return opts
-  }
+export function layoutOptions(kind: LayoutKind, ext: LayoutExts): LayoutOptions {
+  // Flow view = a top-down dependency DAG → ELK layered.
   if (kind === 'flow') {
+    if (ext.elk) {
+      const opts: ElkLayoutOptions = {
+        name: 'elk',
+        nodeDimensionsIncludeLabels: true,
+        fit: true,
+        padding: 60,
+        animate: false,
+        elk: {
+          algorithm: 'layered',
+          'elk.direction': 'DOWN',
+          'elk.layered.spacing.nodeNodeBetweenLayers': '64',
+          'elk.spacing.nodeNode': '40',
+          'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
+        },
+      }
+      return opts
+    }
     const bfs: BreadthFirstLayoutOptions = {
       name: 'breadthfirst',
       directed: true,
-      spacingFactor: 1.1,
+      spacingFactor: 1.2,
       fit: true,
       padding: 60,
     }
     return bfs
   }
+
+  // Organic view = the cluster/module map. fcose spreads nodes AND reserves
+  // space for labels (nodeDimensionsIncludeLabels), so neither overlaps.
+  if (ext.fcose) {
+    const opts: FcoseLayoutOptions = {
+      name: 'fcose',
+      quality: 'proof',
+      randomize: true,
+      animate: false,
+      fit: true,
+      padding: 70,
+      nodeDimensionsIncludeLabels: true,
+      uniformNodeDimensions: false,
+      packComponents: true,
+      nodeRepulsion: 14000,
+      idealEdgeLength: 120,
+      edgeElasticity: 0.4,
+      gravity: 0.15,
+      gravityRange: 3.8,
+      numIter: 2500,
+    }
+    return opts
+  }
   const cose: CoseLayoutOptions = {
     name: 'cose',
-    idealEdgeLength: () => 90,
-    nodeRepulsion: () => 9000,
+    idealEdgeLength: () => 120,
+    nodeRepulsion: () => 14000,
+    nodeOverlap: 20,
     fit: true,
-    padding: 60,
+    padding: 70,
     animate: false,
   }
   return cose

@@ -38,6 +38,7 @@ export function GraphView(props: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const cyRef = useRef<Core | null>(null)
   const elkRef = useRef(false)
+  const fcoseRef = useRef(false)
   const cbRef = useRef(props.onPick)
   cbRef.current = props.onPick
   const [busy, setBusy] = useState(true)
@@ -49,6 +50,13 @@ export function GraphView(props: Props) {
     let cy: Core | null = null
     ;(async () => {
       const cytoscape = (await import('cytoscape')).default
+      try {
+        const fcose = (await import('cytoscape-fcose')).default
+        cytoscape.use(fcose)
+        fcoseRef.current = true
+      } catch {
+        fcoseRef.current = false
+      }
       try {
         const elk = (await import('cytoscape-elk')).default
         cytoscape.use(elk)
@@ -120,7 +128,7 @@ export function GraphView(props: Props) {
       }),
     )
     decorate(cy, props.lens, props.granularity, props.graph, props.agg)
-    const lo = layoutOptions(props.layoutKind, elkRef.current)
+    const lo = layoutOptions(props.layoutKind, { elk: elkRef.current, fcose: fcoseRef.current })
     const layout = cy.layout(lo)
     layout.on('layoutstop', () => {
       setBusy(false)
@@ -141,7 +149,7 @@ export function GraphView(props: Props) {
     const cy = cyRef.current
     if (!cy || cy.elements().length === 0) return
     setBusy(true)
-    const layout = cy.layout(layoutOptions(props.layoutKind, elkRef.current))
+    const layout = cy.layout(layoutOptions(props.layoutKind, { elk: elkRef.current, fcose: fcoseRef.current }))
     layout.on('layoutstop', () => setBusy(false))
     layout.run()
   }, [props.layoutKind])
