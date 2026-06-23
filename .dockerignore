@@ -1,0 +1,14 @@
+# Keep the build context small. public/graph.json and src/ are NOT excluded —
+# the build needs them. The vendored Lean submodules are huge and only needed
+# to regenerate graph.json (done locally), so they're excluded here.
+node_modules
+.output
+.nitro
+.git
+.githooks
+vendor
+*.log
+.DS_Store
+.vscode
+.playwright-mcp
+docs/superpowers
