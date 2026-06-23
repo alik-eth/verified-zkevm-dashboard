@@ -96,6 +96,15 @@ export function VerificationPanel({
               </div>
             </div>
           )}
+          <p className="mt-2.5 text-[10px] leading-snug text-[var(--ink-faint)]">
+            Counts every module in both repos. The formal content alone —
+            excluding {report.scope.infraModules} test / widget / FFI / interop /
+            build modules —{' '}
+            <span style={{ color: CLEAN }}>
+              {Math.round(report.scope.proofProgress * 100)}% clean
+            </span>{' '}
+            ({report.scope.proofClean}/{report.scope.proofTotal}).
+          </p>
         </div>
 
         <Section title="By library">

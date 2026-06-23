@@ -63,6 +63,18 @@ export interface SubsystemLoad {
 
 export interface VerificationReport {
   overall: Tally & { progress: number }
+  /**
+   * The headline counts every module in both repos; this is the figure for the
+   * proof libraries alone, excluding test suites, widgets, FFI shims, Rust
+   * interop (TCB-isolated by design), and build/vendor files — the modules that
+   * aren't the formal content being verified.
+   */
+  scope: {
+    infraModules: number
+    proofTotal: number
+    proofClean: number
+    proofProgress: number
+  }
   byLib: Record<Library, Tally>
   blueprint: { covered: number; total: number }
   docs: { documented: number; total: number }
@@ -145,6 +157,26 @@ export interface VerificationReport {
 const emptyTally = (): Tally => ({ total: 0, clean: 0, tainted: 0, withSorry: 0 })
 
 /**
+ * Non-proof infrastructure: test suites (`*Test`), widgets, FFI shims, Rust
+ * interop (explicitly TCB-isolated from the core), and build/vendor files.
+ * These live in the repos but aren't the formal content being verified, so the
+ * proof-scope figure excludes them.
+ */
+const INFRA_AREAS = new Set([
+  'VCVioWidgets',
+  'Interop',
+  'FFI',
+  'lakefile',
+  'LibSodium',
+  'third_party',
+  'scripts',
+])
+const isInfraModule = (id: string): boolean => {
+  const area = id.split('.')[0] ?? id
+  return area.endsWith('Test') || INFRA_AREAS.has(area)
+}
+
+/**
  * The sorry-bearing modules in `id`'s forward import closure (excluding itself)
  * — i.e. the upstream blockers that taint it. For a clean module this is empty;
  * for a tainted one it is exactly what must be proven to make it trustworthy.
@@ -222,6 +254,16 @@ export function computeVerification(g: Graph): VerificationReport {
   const sorryIds = g.nodes.filter((n) => n.sorryCount > 0).map((n) => n.id)
   const sorrySet = new Set(sorryIds)
   const tainted = reachable(importers, sorryIds)
+
+  // Proof-scope figure: the same cleanliness, but over the formal content only
+  // (infrastructure modules excluded). What "verifying ArkLib and VCVio" means.
+  let proofTotal = 0
+  let proofClean = 0
+  for (const n of g.nodes) {
+    if (isInfraModule(n.id)) continue
+    proofTotal++
+    if (n.sorryCount === 0 && !tainted.has(n.id)) proofClean++
+  }
 
   // Readiness: which sorry-modules sit upstream of each sorry. None means its
   // import closure is otherwise clean, so its own sorry is closeable now.
@@ -425,6 +467,12 @@ export function computeVerification(g: Graph): VerificationReport {
 
   return {
     overall: { ...overall, progress: overall.total ? overall.clean / overall.total : 0 },
+    scope: {
+      infraModules: overall.total - proofTotal,
+      proofTotal,
+      proofClean,
+      proofProgress: proofTotal ? proofClean / proofTotal : 0,
+    },
     byLib,
     blueprint: {
       covered: g.nodes.filter((n) => n.blueprint).length,
