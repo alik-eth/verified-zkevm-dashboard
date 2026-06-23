@@ -124,6 +124,23 @@ export function VerificationPanel({
           </div>
         </Section>
 
+        {report.trustSurface.modules.length > 0 && (
+          <Section title="Trust surface · beyond sorry">
+            <p className="mb-2 text-[10px] leading-snug text-[var(--ink-faint)]">
+              Sorry-free ≠ kernel-verified. These proof modules also trust native
+              or compiled code — <span style={{ color: SORRY }}>nd</span> native_decide
+              (bypasses the kernel), <span style={{ color: TAINT }}>ext</span> @[extern]
+              (runs native C), <span style={{ color: TAINT }}>impl</span>{' '}
+              @[implemented_by] (swapped impl). Tap to inspect.
+            </p>
+            <div className="flex flex-col">
+              {report.trustSurface.modules.map((m) => (
+                <TrustRow key={m.id} mod={m} onSelect={onSelect} />
+              ))}
+            </div>
+          </Section>
+        )}
+
         <Section title="Foundation · ArkLib on VCVio">
           <Bar value={f.baseClean / Math.max(1, f.baseTotal)} color={CLEAN} />
           <div className="mt-1.5 text-[11px] text-[var(--ink-dim)]">
@@ -365,6 +382,52 @@ function UmbrellaRow({ id, onSelect }: { id: string; onSelect: (moduleId: string
         import VCVio
       </span>
       <span className="min-w-0 truncate text-[11px] text-[var(--ink-dim)]">{leaf}</span>
+    </button>
+  )
+}
+
+function TcbChip({ c, label, title }: { c: string; label: string; title: string }) {
+  return (
+    <span
+      className="tabular shrink-0 rounded px-1 py-0.5 text-[9px]"
+      title={title}
+      style={{ color: c, background: `color-mix(in srgb, ${c} 14%, transparent)` }}
+    >
+      {label}
+    </span>
+  )
+}
+
+function TrustRow({
+  mod,
+  onSelect,
+}: {
+  mod: { id: string; nativeDecide: number; extern: number; implementedBy: number }
+  onSelect: (moduleId: string) => void
+}) {
+  // last three segments — the scheme prefix (MLDSA/MLKEM/Falcon) disambiguates
+  // the otherwise-identical Concrete.FFI / Concrete.NTT leaves
+  const leaf = mod.id.split('.').slice(-3).join('.')
+  return (
+    <button
+      onClick={() => onSelect(mod.id)}
+      title={mod.id}
+      className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-[rgba(125,148,188,0.08)]"
+    >
+      <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--ink-dim)]">{leaf}</span>
+      {mod.nativeDecide > 0 && (
+        <TcbChip c={SORRY} label={`nd ${mod.nativeDecide}`} title="native_decide — bypasses the kernel" />
+      )}
+      {mod.extern > 0 && (
+        <TcbChip c={TAINT} label={`ext ${mod.extern}`} title="@[extern] — runs native code" />
+      )}
+      {mod.implementedBy > 0 && (
+        <TcbChip
+          c={TAINT}
+          label={`impl ${mod.implementedBy}`}
+          title="@[implemented_by] — swapped implementation"
+        />
+      )}
     </button>
   )
 }

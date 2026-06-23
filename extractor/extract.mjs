@@ -245,6 +245,16 @@ function build() {
       const { declCount, declLeaves } = analyzeSource(stripped)
       const sorries = sorriesOf(src)
 
+      // Trust surface beyond sorry: mechanisms that rely on more than a
+      // kernel-checked proof. `native_decide` bypasses the kernel (trusts the
+      // compiler); `@[extern]` runs native code instead of the Lean def;
+      // `@[implemented_by]` swaps in an unverified-equivalent implementation.
+      const tcb = {
+        nativeDecide: (stripped.match(/\bnative_decide\b/g) ?? []).length,
+        extern: (stripped.match(/@\[\s*extern\b/g) ?? []).length,
+        implementedBy: (stripped.match(/@\[\s*implemented_by\b/g) ?? []).length,
+      }
+
       let bpCovered = 0
       const blueprintSites = []
       for (const leaf of declLeaves) {
@@ -267,6 +277,7 @@ function build() {
         declNames: [...declLeaves].sort((a, b) => a.localeCompare(b)),
         sorryCount: sorries.length,
         sorries,
+        tcb,
         status: sorries.length > 0 ? 'sorry' : 'clean',
         blueprintCount: bpCovered,
         blueprintSites: blueprintSites.slice(0, 30),

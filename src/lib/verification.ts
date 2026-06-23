@@ -75,6 +75,24 @@ export interface VerificationReport {
     proofClean: number
     proofProgress: number
   }
+  /**
+   * Trust surface beyond sorry, over proof modules. `native_decide` bypasses
+   * the kernel; `@[extern]` / `@[implemented_by]` run native or swapped code in
+   * place of the verified Lean. A sorry-free module using these is NOT fully
+   * kernel-verified — this is the rest of the TCB the sorry count misses.
+   */
+  trustSurface: {
+    nativeDecide: number
+    extern: number
+    implementedBy: number
+    modules: Array<{
+      id: string
+      library: Library
+      nativeDecide: number
+      extern: number
+      implementedBy: number
+    }>
+  }
   byLib: Record<Library, Tally>
   blueprint: { covered: number; total: number }
   docs: { documented: number; total: number }
@@ -263,6 +281,34 @@ export function computeVerification(g: Graph): VerificationReport {
     if (isInfraModule(n.id)) continue
     proofTotal++
     if (n.sorryCount === 0 && !tainted.has(n.id)) proofClean++
+  }
+
+  // Trust surface beyond sorry, over proof modules only: where verification
+  // relies on more than a kernel-checked proof (native_decide / extern /
+  // implemented_by). Heaviest first.
+  const trustModules = g.nodes
+    .filter((n) => {
+      if (isInfraModule(n.id)) return false
+      const t = n.tcb
+      return t.nativeDecide + t.extern + t.implementedBy > 0
+    })
+    .map((n) => ({
+      id: n.id,
+      library: n.library,
+      nativeDecide: n.tcb.nativeDecide,
+      extern: n.tcb.extern,
+      implementedBy: n.tcb.implementedBy,
+    }))
+    .sort(
+      (a, b) =>
+        b.nativeDecide + b.extern + b.implementedBy -
+        (a.nativeDecide + a.extern + a.implementedBy),
+    )
+  const trustSurface = {
+    nativeDecide: trustModules.reduce((s, m) => s + m.nativeDecide, 0),
+    extern: trustModules.reduce((s, m) => s + m.extern, 0),
+    implementedBy: trustModules.reduce((s, m) => s + m.implementedBy, 0),
+    modules: trustModules,
   }
 
   // Readiness: which sorry-modules sit upstream of each sorry. None means its
@@ -473,6 +519,7 @@ export function computeVerification(g: Graph): VerificationReport {
       proofClean,
       proofProgress: proofTotal ? proofClean / proofTotal : 0,
     },
+    trustSurface,
     byLib,
     blueprint: {
       covered: g.nodes.filter((n) => n.blueprint).length,

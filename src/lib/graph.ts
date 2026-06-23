@@ -35,6 +35,8 @@ export interface GNode {
   sorryCount: number
   /** each sorry/admit, with its enclosing declaration */
   sorries: SorrySite[]
+  /** trust surface beyond sorry: kernel-bypass / native-code mechanisms */
+  tcb: { nativeDecide: number; extern: number; implementedBy: number }
   status: NodeStatus
   /** transitive status: clean iff the whole import closure is sorry-free */
   taint: TaintStatus
