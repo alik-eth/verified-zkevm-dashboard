@@ -226,9 +226,11 @@ export function Dashboard({ graph }: { graph: Graph }) {
         <div className="absolute right-3 top-[88px] flex max-h-[calc(100%-340px)] items-start">
           <DetailPanel
             meta={graph.meta}
+            graph={graph}
             selection={selection}
             onClose={() => setSelectedId(null)}
             onDrill={drillInto}
+            onNavigate={focusModule}
           />
         </div>
 

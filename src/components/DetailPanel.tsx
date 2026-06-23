@@ -3,8 +3,10 @@ import {
   githubLink,
   libColor,
   vscodeLink,
+  type GEdge,
   type GMeta,
   type GNode,
+  type Graph,
   type GroupNode,
 } from '#/lib/graph'
 
@@ -15,21 +17,31 @@ export type Selection =
 
 export function DetailPanel({
   meta,
+  graph,
   selection,
   onClose,
   onDrill,
+  onNavigate,
 }: {
   meta: GMeta
+  graph: Graph
   selection: Selection
   onClose: () => void
   onDrill: (group: string) => void
+  onNavigate: (moduleId: string) => void
 }) {
   if (!selection) return null
 
   return (
     <aside className="panel slidein pointer-events-auto flex max-h-full w-[330px] flex-col overflow-hidden">
       {selection.kind === 'module' ? (
-        <ModuleDetail meta={meta} n={selection.node} onClose={onClose} />
+        <ModuleDetail
+          meta={meta}
+          graph={graph}
+          n={selection.node}
+          onClose={onClose}
+          onNavigate={onNavigate}
+        />
       ) : (
         <GroupDetail g={selection.group} onClose={onClose} onDrill={onDrill} />
       )}
@@ -83,15 +95,30 @@ function Row({ k, v, tint }: { k: string; v: React.ReactNode; tint?: string }) {
 
 function ModuleDetail({
   meta,
+  graph,
   n,
   onClose,
+  onNavigate,
 }: {
   meta: GMeta
+  graph: Graph
   n: GNode
   onClose: () => void
+  onNavigate: (moduleId: string) => void
 }) {
   const tint = libColor(n.library)
   const gh = githubLink(meta, n)
+  const byId = new Map(graph.nodes.map((x) => [x.id, x]))
+  const imports = graph.edges
+    .filter((e) => e.source === n.id)
+    .map((e) => ({ other: byId.get(e.target), host: n, edge: e }))
+    .filter((r): r is DepRow => !!r.other)
+    .sort(byUsage)
+  const importers = graph.edges
+    .filter((e) => e.target === n.id)
+    .map((e) => ({ other: byId.get(e.source), host: byId.get(e.source), edge: e }))
+    .filter((r): r is DepRow => !!r.other && !!r.host)
+    .sort(byUsage)
   return (
     <>
       <PanelHead tint={tint} eyebrow={n.library} title={n.id} onClose={onClose} />
@@ -107,13 +134,39 @@ function ModuleDetail({
           }
           tint={n.status === 'sorry' ? C.bad : C.ok}
         />
+        {n.sorryLines.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 py-1.5">
+            {n.sorryLines.map((line) => (
+              <span
+                key={line}
+                className="flex items-center gap-1 rounded border border-[var(--hairline)] px-1.5 py-0.5 text-[10.5px]"
+              >
+                <span style={{ color: C.bad }}>L{line}</span>
+                <a
+                  href={githubLink(meta, n, line) ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[var(--ink-faint)] hover:text-[var(--vcvio)]"
+                  title={`sorry at line ${line} on GitHub`}
+                >
+                  gh
+                </a>
+                <a
+                  href={vscodeLink(meta, n.path, line)}
+                  className="text-[var(--ink-faint)] hover:text-[var(--vcvio)]"
+                  title={`sorry at line ${line} in VS Code`}
+                >
+                  vs
+                </a>
+              </span>
+            ))}
+          </div>
+        )}
         <Row
           k="blueprint"
           v={n.blueprint ? `${n.blueprintCount} ref` : '—'}
           tint={n.blueprint ? C.blueprint : undefined}
         />
-        <Row k="imported by" v={n.inDegree} />
-        <Row k="imports" v={n.outDegree} />
         <Row k="lines" v={n.loc} />
         <div className="kv border-0">
           <span className="k">path</span>
@@ -121,6 +174,19 @@ function ModuleDetail({
         <code className="block break-all text-[11px] leading-snug text-[var(--ink-dim)]">
           {n.path}
         </code>
+
+        <DepList
+          title={`imports · ${imports.length}`}
+          rows={imports}
+          meta={meta}
+          onNavigate={onNavigate}
+        />
+        <DepList
+          title={`imported by · ${importers.length}`}
+          rows={importers}
+          meta={meta}
+          onNavigate={onNavigate}
+        />
       </div>
       <div className="flex gap-2 border-t border-[var(--hairline)] px-4 py-3">
         {gh && (
@@ -183,5 +249,100 @@ function GroupDetail({
         </button>
       </div>
     </>
+  )
+}
+
+// --- dependency lists (imports / imported-by, with concrete-usage links) -----
+
+interface DepRow {
+  /** the module to navigate to */
+  other: GNode
+  /** the module whose file contains the usage/import line */
+  host: GNode
+  edge: GEdge
+}
+
+/** Resolved-usage rows first, then alphabetical. */
+function byUsage(a: DepRow, b: DepRow): number {
+  const ua = a.edge.usageLine ? 0 : 1
+  const ub = b.edge.usageLine ? 0 : 1
+  return ua - ub || a.other.id.localeCompare(b.other.id)
+}
+
+function DepList({
+  title,
+  rows,
+  meta,
+  onNavigate,
+}: {
+  title: string
+  rows: DepRow[]
+  meta: GMeta
+  onNavigate: (moduleId: string) => void
+}) {
+  if (!rows.length) return null
+  return (
+    <div className="mt-4">
+      <div className="eyebrow mb-1.5">{title}</div>
+      <div className="flex flex-col">
+        {rows.map((r) => (
+          <DepRowItem key={r.edge.id} row={r} meta={meta} onNavigate={onNavigate} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function DepRowItem({
+  row,
+  meta,
+  onNavigate,
+}: {
+  row: DepRow
+  meta: GMeta
+  onNavigate: (moduleId: string) => void
+}) {
+  const { other, host, edge } = row
+  const line = edge.usageLine ?? edge.line
+  const gh = githubLink(meta, host, line)
+  const vs = vscodeLink(meta, host.path, line)
+  const leaf = other.id.split('.').slice(-2).join('.')
+  return (
+    <div className="flex items-center gap-2 border-b border-[var(--hairline)] py-1 text-[11.5px]">
+      <button
+        onClick={() => onNavigate(other.id)}
+        className="flex min-w-0 items-center gap-1.5 text-left"
+        title={other.id}
+      >
+        <span
+          className="dot shrink-0"
+          style={{ color: libColor(other.library), background: libColor(other.library) }}
+        />
+        <span className="truncate text-[var(--ink-dim)] hover:text-[var(--ink)]">
+          {leaf}
+        </span>
+      </button>
+      <span className="ml-auto shrink-0 text-[10px] text-[var(--ink-faint)]">
+        {edge.usageName ? `${edge.usageName} · L${line}` : `import · L${line}`}
+      </span>
+      {gh && (
+        <a
+          href={gh}
+          target="_blank"
+          rel="noreferrer"
+          className="shrink-0 text-[var(--ink-faint)] hover:text-[var(--vcvio)]"
+          title="open the usage on GitHub"
+        >
+          gh
+        </a>
+      )}
+      <a
+        href={vs}
+        className="shrink-0 text-[var(--ink-faint)] hover:text-[var(--vcvio)]"
+        title="open the usage in VS Code"
+      >
+        vs
+      </a>
+    </div>
   )
 }
