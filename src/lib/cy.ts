@@ -333,21 +333,27 @@ export function highlightSearch(cy: Core, term: string): number {
 
 // --- layout ---------------------------------------------------------------
 
-export function layoutOptions(kind: LayoutKind, ext: LayoutExts): LayoutOptions {
-  // Flow view = a top-down dependency DAG → ELK layered.
+export function layoutOptions(
+  kind: LayoutKind,
+  ext: LayoutExts,
+  nodeCount: number,
+): LayoutOptions {
+  // Flow view = a top-down dependency DAG → ELK layered. Only ever runs on the
+  // Architecture overview (≤72 group nodes); label-dimension measurement is
+  // expensive, so it stays off.
   if (kind === 'flow') {
     if (ext.elk) {
       const opts: ElkLayoutOptions = {
         name: 'elk',
-        nodeDimensionsIncludeLabels: true,
+        nodeDimensionsIncludeLabels: false,
         fit: true,
         padding: 60,
         animate: false,
         elk: {
           algorithm: 'layered',
           'elk.direction': 'DOWN',
-          'elk.layered.spacing.nodeNodeBetweenLayers': '64',
-          'elk.spacing.nodeNode': '40',
+          'elk.layered.spacing.nodeNodeBetweenLayers': '70',
+          'elk.spacing.nodeNode': '46',
           'elk.layered.considerModelOrder.strategy': 'NODES_AND_EDGES',
         },
       }
@@ -364,16 +370,18 @@ export function layoutOptions(kind: LayoutKind, ext: LayoutExts): LayoutOptions 
   }
 
   // Organic view = the cluster/module map. fcose spreads nodes AND reserves
-  // space for labels (nodeDimensionsIncludeLabels), so neither overlaps.
+  // space for labels, so neither overlaps. Quality/iterations scale down for
+  // large drilled subgraphs so they lay out in well under a second.
   if (ext.fcose) {
+    const big = nodeCount > 90
     const opts: FcoseLayoutOptions = {
       name: 'fcose',
-      quality: 'proof',
+      quality: big ? 'default' : 'proof',
       randomize: true,
       animate: false,
       fit: true,
       padding: 70,
-      nodeDimensionsIncludeLabels: true,
+      nodeDimensionsIncludeLabels: !big,
       uniformNodeDimensions: false,
       packComponents: true,
       nodeRepulsion: 14000,
@@ -381,7 +389,7 @@ export function layoutOptions(kind: LayoutKind, ext: LayoutExts): LayoutOptions 
       edgeElasticity: 0.4,
       gravity: 0.15,
       gravityRange: 3.8,
-      numIter: 2500,
+      numIter: big ? 1000 : 2500,
     }
     return opts
   }

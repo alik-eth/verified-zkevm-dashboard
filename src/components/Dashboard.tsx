@@ -65,10 +65,12 @@ export function Dashboard({ graph }: { graph: Graph }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [helpOpen, search, selectedId, worklistOpen])
 
+  // ELK layered (flow) is reserved for the Architecture *overview* (≤72 group
+  // nodes) where the top-down stack is the point. Drilling into a cluster can
+  // pull in 100s of modules — there we use fcose, which is far faster and
+  // overlap-avoiding (edge arrows still convey direction).
   const layoutKind: LayoutKind =
-    lensId === 'architecture' || (granularity === 'module' && !!focusGroup)
-      ? 'flow'
-      : 'organic'
+    lensId === 'architecture' && granularity === 'group' ? 'flow' : 'organic'
 
   const selection: Selection = useMemo(() => {
     if (!selectedId) return null

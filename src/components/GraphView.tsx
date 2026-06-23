@@ -148,13 +148,27 @@ export function GraphView(props: Props) {
       }),
     )
     decorate(cy, props.lens, props.granularity, props.graph, props.agg)
-    const lo = layoutOptions(props.layoutKind, { elk: elkRef.current, fcose: fcoseRef.current })
+    const lo = layoutOptions(
+      props.layoutKind,
+      { elk: elkRef.current, fcose: fcoseRef.current },
+      cy.nodes().length,
+    )
     const layout = cy.layout(lo)
     layout.on('layoutstop', () => {
       setBusy(false)
       applyHighlight(cy, props.selectedId, props.search)
     })
-    layout.run()
+    // Defer past a paint so the "computing layout" overlay shows instead of the
+    // page freezing while a large subgraph lays out synchronously.
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => layout.run())
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      layout.stop()
+    }
   }, [ready, props.granularity, props.focusGroup, props.graph, props.agg])
 
   // recolour on lens change
@@ -169,9 +183,23 @@ export function GraphView(props: Props) {
     const cy = cyRef.current
     if (!cy || cy.elements().length === 0) return
     setBusy(true)
-    const layout = cy.layout(layoutOptions(props.layoutKind, { elk: elkRef.current, fcose: fcoseRef.current }))
+    const layout = cy.layout(
+      layoutOptions(
+        props.layoutKind,
+        { elk: elkRef.current, fcose: fcoseRef.current },
+        cy.nodes().length,
+      ),
+    )
     layout.on('layoutstop', () => setBusy(false))
-    layout.run()
+    let raf2 = 0
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => layout.run())
+    })
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      layout.stop()
+    }
   }, [props.layoutKind])
 
   // highlight on selection / search change
