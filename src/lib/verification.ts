@@ -30,6 +30,10 @@ export interface ImpactItem {
   dependents: number
   /** modules that become transitively clean if this is the only sorry fixed */
   unlocks: number
+  /** no other sorry sits upstream — its own sorry is closeable right now */
+  ready: boolean
+  /** number of upstream sorry-modules that must be fixed before this can close */
+  blockedBy: number
 }
 
 /** An upstream VCVio sorry that sits inside ArkLib's import closure. */
@@ -74,7 +78,14 @@ export interface VerificationReport {
     arkOnSorry: number
     arkTotal: number
   }
-  /** highest-impact unfinished work: sorries ranked by blast radius */
+  /**
+   * Topological work order of the sorry frontier. A sorry is "ready" when its
+   * entire import closure is otherwise sorry-free, so closing it is real
+   * progress now; a "blocked" sorry sits behind other sorries that must be
+   * fixed first. Tells a verifier where to actually start.
+   */
+  readiness: { ready: number; blocked: number }
+  /** highest-impact unfinished work: ready foundational sorries first */
   impact: ImpactItem[]
 }
 
@@ -119,11 +130,22 @@ function reachable(adj: Map<string, string[]>, seeds: Iterable<string>): Set<str
 
 export function computeVerification(g: Graph): VerificationReport {
   const importers = importersOf(g)
+  const imports = importsOf(g)
   const node = new Map(g.nodes.map((n) => [n.id, n]))
 
   // Taint = everything that transitively imports a module with a local sorry.
   const sorryIds = g.nodes.filter((n) => n.sorryCount > 0).map((n) => n.id)
+  const sorrySet = new Set(sorryIds)
   const tainted = reachable(importers, sorryIds)
+
+  // Readiness: how many sorry-modules sit upstream of each sorry. Zero means
+  // its import closure is otherwise clean, so its own sorry is closeable now.
+  const blockedByOf = new Map<string, number>()
+  for (const sid of sorryIds) {
+    let upstream = 0
+    for (const x of reachable(imports, [sid])) if (x !== sid && sorrySet.has(x)) upstream++
+    blockedByOf.set(sid, upstream)
+  }
 
   const overall = emptyTally()
   const byLib: Record<Library, Tally> = { VCVio: emptyTally(), ArkLib: emptyTally() }
@@ -171,9 +193,20 @@ export function computeVerification(g: Graph): VerificationReport {
       sorryCount: n.sorryCount,
       dependents: dependentsBySorry.get(n.id) ?? 0,
       unlocks: unlockBySorry.get(n.id) ?? 0,
+      ready: (blockedByOf.get(n.id) ?? 0) === 0,
+      blockedBy: blockedByOf.get(n.id) ?? 0,
     }))
-    .sort((a, b) => b.unlocks - a.unlocks || b.dependents - a.dependents)
+    // ready (closeable now) first, then by marginal unlock, then blast radius —
+    // so the top of the list is always something you can actually close today.
+    .sort(
+      (a, b) =>
+        Number(b.ready) - Number(a.ready) ||
+        b.unlocks - a.unlocks ||
+        b.dependents - a.dependents,
+    )
     .slice(0, 8)
+  let readyCount = 0
+  for (const id of sorryIds) if ((blockedByOf.get(id) ?? 0) === 0) readyCount++
 
   // Layering: ArkLib should rest on VCVio, never the reverse.
   let arkToVcvio = 0
@@ -204,7 +237,6 @@ export function computeVerification(g: Graph): VerificationReport {
   // upstream sorries that crack it. ArkLib's forward closure ∩ VCVio is its
   // trusted base; the VCVio sorries inside that closure are the cracks, each
   // weighted by how many ArkLib modules inherit it.
-  const imports = importsOf(g)
   const arkIds = g.nodes.filter((n) => n.library === 'ArkLib').map((n) => n.id)
   const arkSet = new Set(arkIds)
   const arkClosure = reachable(imports, arkIds)
@@ -247,6 +279,7 @@ export function computeVerification(g: Graph): VerificationReport {
       arkOnSorry,
       arkTotal,
     },
+    readiness: { ready: readyCount, blocked: sorryIds.length - readyCount },
     impact,
   }
 }

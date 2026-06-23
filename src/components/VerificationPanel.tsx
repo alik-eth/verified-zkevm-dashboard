@@ -132,10 +132,18 @@ export function VerificationPanel({
         </Section>
 
         <Section title="Fix these first">
+          <div className="mb-1.5 text-[11px] text-[var(--ink)]">
+            <span style={{ color: CLEAN }}>{report.readiness.ready} ready</span> to close
+            now
+            <span className="text-[var(--ink-faint)]">
+              {' '}
+              · {report.readiness.blocked} blocked behind upstream sorries
+            </span>
+          </div>
           <p className="mb-1.5 text-[10px] leading-snug text-[var(--ink-faint)]">
-            <span style={{ color: CLEAN }}>frees</span> = modules that go clean if you
-            fix just this · <span style={{ color: SORRY }}>blast</span> = total
-            dependents.
+            <span style={{ color: CLEAN }}>ready</span> = nothing unproven upstream ·{' '}
+            <span style={{ color: CLEAN }}>frees</span> = modules that go clean if you fix
+            just this.
           </p>
           <div className="flex flex-col gap-1">
             {report.impact.map((i) => (
@@ -257,7 +265,7 @@ function ImpactRow({
     <button
       onClick={() => onSelect(item.id)}
       className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-[rgba(125,148,188,0.08)]"
-      title={item.id}
+      title={`${item.id} · blast ${item.dependents}`}
     >
       <span
         className="tabular shrink-0 rounded px-1.5 py-0.5 text-[10px]"
@@ -272,9 +280,22 @@ function ImpactRow({
         +{item.unlocks}
       </span>
       <span className="min-w-0 truncate text-[11px] text-[var(--ink-dim)]">{leaf}</span>
-      <span className="ml-auto shrink-0 text-[10px] tabular text-[var(--ink-faint)]">
-        blast {item.dependents}
-      </span>
+      {item.ready ? (
+        <span
+          className="ml-auto shrink-0 text-[10px] uppercase tracking-[0.08em]"
+          style={{ color: CLEAN }}
+          title="nothing unproven upstream — closeable now"
+        >
+          ready
+        </span>
+      ) : (
+        <span
+          className="ml-auto shrink-0 tabular text-[10px] text-[var(--ink-faint)]"
+          title={`blocked behind ${item.blockedBy} upstream sorry-module(s)`}
+        >
+          blk·{item.blockedBy}
+        </span>
+      )}
     </button>
   )
 }
