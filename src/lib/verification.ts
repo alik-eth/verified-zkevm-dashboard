@@ -28,6 +28,8 @@ export interface ImpactItem {
   sorryCount: number
   /** how many modules transitively depend on this one (its blast radius) */
   dependents: number
+  /** modules that become transitively clean if this is the only sorry fixed */
+  unlocks: number
 }
 
 export interface VerificationReport {
@@ -103,16 +105,36 @@ export function computeVerification(g: Graph): VerificationReport {
     }
   }
 
-  // Blast radius per sorry module: how many modules depend on it.
+  // Per sorry module: blast radius (all dependents) AND marginal unlock — how
+  // many modules would become transitively clean if this were the only fix.
+  // A module is unlocked by S iff S is the ONLY sorry it transitively reaches.
+  const dependentsBySorry = new Map<string, number>()
+  const reachedCount = new Map<string, number>() // module → #sorries it reaches
+  const onlySorry = new Map<string, string>() // module → its sole reached sorry
+  for (const sid of sorryIds) {
+    const reach = reverseReach(importers, [sid])
+    dependentsBySorry.set(sid, reach.size - 1)
+    for (const m of reach) {
+      reachedCount.set(m, (reachedCount.get(m) ?? 0) + 1)
+      onlySorry.set(m, sid)
+    }
+  }
+  const unlockBySorry = new Map<string, number>()
+  for (const [m, c] of reachedCount) {
+    if (c !== 1) continue
+    const sid = onlySorry.get(m)
+    if (sid) unlockBySorry.set(sid, (unlockBySorry.get(sid) ?? 0) + 1)
+  }
   const impact: ImpactItem[] = g.nodes
     .filter((n) => n.sorryCount > 0)
     .map((n) => ({
       id: n.id,
       library: n.library,
       sorryCount: n.sorryCount,
-      dependents: reverseReach(importers, [n.id]).size - 1,
+      dependents: dependentsBySorry.get(n.id) ?? 0,
+      unlocks: unlockBySorry.get(n.id) ?? 0,
     }))
-    .sort((a, b) => b.dependents - a.dependents || b.sorryCount - a.sorryCount)
+    .sort((a, b) => b.unlocks - a.unlocks || b.dependents - a.dependents)
     .slice(0, 8)
 
   // Layering: ArkLib should rest on VCVio, never the reverse.

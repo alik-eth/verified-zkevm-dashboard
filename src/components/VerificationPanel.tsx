@@ -109,9 +109,11 @@ export function VerificationPanel({
           </div>
         </Section>
 
-        <Section title="Highest-impact sorries">
+        <Section title="Fix these first">
           <p className="mb-1.5 text-[10px] leading-snug text-[var(--ink-faint)]">
-            Ranked by blast radius — modules transitively tainted. Fix these first.
+            <span style={{ color: CLEAN }}>frees</span> = modules that go clean if you
+            fix just this · <span style={{ color: SORRY }}>blast</span> = total
+            dependents.
           </p>
           <div className="flex flex-col gap-1">
             {report.impact.map((i) => (
@@ -191,20 +193,28 @@ function ImpactRow({
   item: ImpactItem
   onSelect: (moduleId: string) => void
 }) {
+  const leaf = item.id.split('.').slice(-2).join('.')
   return (
     <button
       onClick={() => onSelect(item.id)}
-      className="flex items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition hover:bg-[rgba(125,148,188,0.08)]"
+      className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-[rgba(125,148,188,0.08)]"
       title={item.id}
     >
       <span
         className="tabular shrink-0 rounded px-1.5 py-0.5 text-[10px]"
-        style={{ background: 'rgba(255,93,108,0.16)', color: SORRY, minWidth: 42, textAlign: 'center' }}
+        style={{
+          background: 'rgba(70,224,161,0.16)',
+          color: CLEAN,
+          minWidth: 38,
+          textAlign: 'center',
+        }}
+        title={`fixing this frees ${item.unlocks} module(s)`}
       >
-        {item.dependents}
+        +{item.unlocks}
       </span>
-      <span className="min-w-0 truncate text-[11px] text-[var(--ink-dim)]">
-        {item.id}
+      <span className="min-w-0 truncate text-[11px] text-[var(--ink-dim)]">{leaf}</span>
+      <span className="ml-auto shrink-0 text-[10px] tabular text-[var(--ink-faint)]">
+        blast {item.dependents}
       </span>
     </button>
   )
