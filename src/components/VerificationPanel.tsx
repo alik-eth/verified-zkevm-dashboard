@@ -1,5 +1,10 @@
 import { C, libColor, type Library } from '#/lib/graph'
-import type { ImpactItem, Tally, VerificationReport } from '#/lib/verification'
+import type {
+  FoundationCrack,
+  ImpactItem,
+  Tally,
+  VerificationReport,
+} from '#/lib/verification'
 
 const CLEAN = C.ok
 const TAINT = C.blueprint
@@ -18,6 +23,7 @@ export function VerificationPanel({
 }) {
   if (!open) return null
   const o = report.overall
+  const f = report.foundation
   const pct = Math.round(o.progress * 100)
 
   return (
@@ -71,21 +77,37 @@ export function VerificationPanel({
           <LibRow name="ArkLib" tally={report.byLib.ArkLib} />
         </Section>
 
-        <Section title="ArkLib → VCVio">
-          <div className="kv border-0">
-            <span className="k">ArkLib bridges to VCVio</span>
-            <span className="v tabular">{report.layering.arkDirect} modules</span>
+        <Section title="Foundation · ArkLib on VCVio">
+          <Bar value={f.baseClean / Math.max(1, f.baseTotal)} color={CLEAN} />
+          <div className="mt-1.5 text-[11px] text-[var(--ink-dim)]">
+            ArkLib rests on {f.baseTotal} VCVio modules ·{' '}
+            <span style={{ color: CLEAN }}>{f.baseClean} proven down to the root</span>
           </div>
-          <div className="kv border-0">
-            <span className="k">…rest on it (transitive)</span>
-            <span className="v tabular">
-              {report.layering.arkOnVcvio} / {report.layering.arkTotal}
-            </span>
-          </div>
-          <p className="mt-1 text-[10px] leading-snug text-[var(--ink-faint)]">
-            ArkLib leans on VCVio through a small bridge (its OracleReduction
-            layer); most of ArkLib is standalone math.
-          </p>
+          {f.cracks.length > 0 ? (
+            <>
+              <p className="mb-1.5 mt-2.5 text-[10px] leading-snug text-[var(--ink-faint)]">
+                <span style={{ color: SORRY }}>{f.cracks.length} cracks</span> — VCVio
+                primitives ArkLib trusts that still carry a sorry. Direction is clean;
+                the foundation isn’t yet. Tap to inspect.
+              </p>
+              <div className="flex flex-col gap-1">
+                {f.cracks.map((c) => (
+                  <CrackRow key={c.id} crack={c} onSelect={onSelect} />
+                ))}
+              </div>
+              <div className="mt-2 text-[11px] text-[var(--ink)]">
+                {f.arkOnSorry} / {f.arkTotal} ArkLib modules
+                <span className="text-[var(--ink-faint)]">
+                  {' '}
+                  inherit an unproven VCVio dependency
+                </span>
+              </div>
+            </>
+          ) : (
+            <p className="mt-2 text-[11px]" style={{ color: CLEAN }}>
+              Every VCVio module ArkLib rests on is fully proven.
+            </p>
+          )}
         </Section>
 
         <Section title="Blueprint coverage">
@@ -183,6 +205,43 @@ function Swatch({ c, t }: { c: string; t: string }) {
       <span className="dot" style={{ color: c, background: c }} />
       {t}
     </span>
+  )
+}
+
+function CrackRow({
+  crack,
+  onSelect,
+}: {
+  crack: FoundationCrack
+  onSelect: (moduleId: string) => void
+}) {
+  const leaf = crack.id.split('.').slice(-2).join('.')
+  return (
+    <button
+      onClick={() => onSelect(crack.id)}
+      className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-[rgba(125,148,188,0.08)]"
+      title={crack.id}
+    >
+      <span
+        className="tabular shrink-0 rounded px-1.5 py-0.5 text-[10px]"
+        style={{
+          background: 'rgba(255,93,108,0.16)',
+          color: SORRY,
+          minWidth: 34,
+          textAlign: 'center',
+        }}
+        title={`${crack.sorryCount} sorry/admit`}
+      >
+        {crack.sorryCount}◆
+      </span>
+      <span className="min-w-0 truncate text-[11px] text-[var(--ink-dim)]">{leaf}</span>
+      <span
+        className="ml-auto shrink-0 tabular text-[10px] text-[var(--ink-faint)]"
+        title={`${crack.arkDependents} ArkLib modules depend on this`}
+      >
+        {crack.arkDependents} ark
+      </span>
+    </button>
   )
 }
 

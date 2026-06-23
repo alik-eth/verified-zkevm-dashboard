@@ -32,6 +32,15 @@ export interface ImpactItem {
   unlocks: number
 }
 
+/** An upstream VCVio sorry that sits inside ArkLib's import closure. */
+export interface FoundationCrack {
+  id: string
+  library: Library
+  sorryCount: number
+  /** ArkLib modules that transitively depend on this upstream sorry */
+  arkDependents: number
+}
+
 export interface VerificationReport {
   overall: Tally & { progress: number }
   byLib: Record<Library, Tally>
@@ -48,6 +57,23 @@ export interface VerificationReport {
     arkOnVcvio: number
     arkTotal: number
   }
+  /**
+   * Soundness of the VCVio base ArkLib actually rests on. ArkLib's trust in
+   * VCVio is only as good as the modules it imports: a clean dependency
+   * direction is necessary but not sufficient — the upstream modules must
+   * themselves be proven.
+   */
+  foundation: {
+    /** distinct VCVio-layer modules ArkLib transitively imports (its base) */
+    baseTotal: number
+    /** of those, transitively clean (sound all the way down) */
+    baseClean: number
+    /** upstream VCVio sorries inside ArkLib's foundation, worst-first */
+    cracks: FoundationCrack[]
+    /** ArkLib modules inheriting at least one upstream VCVio sorry */
+    arkOnSorry: number
+    arkTotal: number
+  }
   /** highest-impact unfinished work: sorries ranked by blast radius */
   impact: ImpactItem[]
 }
@@ -62,17 +88,29 @@ function importersOf(g: Graph): Map<string, string[]> {
   return importers
 }
 
-/** Reverse-reachable set from `seeds` over import edges = everything that (transitively) imports a seed. */
-function reverseReach(importers: Map<string, string[]>, seeds: Iterable<string>): Set<string> {
+/** Forward adjacency: module id → the modules it imports. */
+function importsOf(g: Graph): Map<string, string[]> {
+  const imports = new Map<string, string[]>()
+  for (const n of g.nodes) imports.set(n.id, [])
+  for (const e of g.edges) imports.get(e.source)?.push(e.target)
+  return imports
+}
+
+/**
+ * Transitive closure of `seeds` over an adjacency map. Over the reverse
+ * (importers) map this is everything that imports a seed; over the forward
+ * (imports) map it is everything a seed depends on. The seeds are included.
+ */
+function reachable(adj: Map<string, string[]>, seeds: Iterable<string>): Set<string> {
   const seen = new Set<string>(seeds)
   const queue = [...seen]
   while (queue.length) {
     const cur = queue.pop()
     if (cur === undefined) continue
-    for (const imp of importers.get(cur) ?? []) {
-      if (!seen.has(imp)) {
-        seen.add(imp)
-        queue.push(imp)
+    for (const next of adj.get(cur) ?? []) {
+      if (!seen.has(next)) {
+        seen.add(next)
+        queue.push(next)
       }
     }
   }
@@ -85,7 +123,7 @@ export function computeVerification(g: Graph): VerificationReport {
 
   // Taint = everything that transitively imports a module with a local sorry.
   const sorryIds = g.nodes.filter((n) => n.sorryCount > 0).map((n) => n.id)
-  const tainted = reverseReach(importers, sorryIds)
+  const tainted = reachable(importers, sorryIds)
 
   const overall = emptyTally()
   const byLib: Record<Library, Tally> = { VCVio: emptyTally(), ArkLib: emptyTally() }
@@ -112,7 +150,7 @@ export function computeVerification(g: Graph): VerificationReport {
   const reachedCount = new Map<string, number>() // module → #sorries it reaches
   const onlySorry = new Map<string, string>() // module → its sole reached sorry
   for (const sid of sorryIds) {
-    const reach = reverseReach(importers, [sid])
+    const reach = reachable(importers, [sid])
     dependentsBySorry.set(sid, reach.size - 1)
     for (const m of reach) {
       reachedCount.set(m, (reachedCount.get(m) ?? 0) + 1)
@@ -150,7 +188,7 @@ export function computeVerification(g: Graph): VerificationReport {
       arkDirectSet.add(e.source)
     } else if (s.library === 'VCVio' && t.library === 'ArkLib') violations++
   }
-  const reachesVcvio = reverseReach(
+  const reachesVcvio = reachable(
     importers,
     g.nodes.filter((n) => n.library === 'VCVio').map((n) => n.id),
   )
@@ -161,6 +199,34 @@ export function computeVerification(g: Graph): VerificationReport {
     arkTotal++
     if (reachesVcvio.has(n.id)) arkOnVcvio++
   }
+
+  // Foundation soundness: the VCVio base ArkLib actually rests on, and the
+  // upstream sorries that crack it. ArkLib's forward closure ∩ VCVio is its
+  // trusted base; the VCVio sorries inside that closure are the cracks, each
+  // weighted by how many ArkLib modules inherit it.
+  const imports = importsOf(g)
+  const arkIds = g.nodes.filter((n) => n.library === 'ArkLib').map((n) => n.id)
+  const arkSet = new Set(arkIds)
+  const arkClosure = reachable(imports, arkIds)
+  const base = [...arkClosure].filter((id) => node.get(id)?.library === 'VCVio')
+  const baseClean = base.filter((id) => {
+    const n = node.get(id)
+    return n ? n.sorryCount === 0 && !tainted.has(id) : false
+  }).length
+  const vcvioSorryIds = sorryIds.filter((id) => node.get(id)?.library === 'VCVio')
+  const cracks: FoundationCrack[] = vcvioSorryIds
+    .filter((id) => arkClosure.has(id))
+    .map((id) => {
+      const n = node.get(id)
+      const dependents = reachable(importers, [id])
+      let arkDependents = 0
+      for (const d of dependents) if (arkSet.has(d)) arkDependents++
+      return { id, library: 'VCVio' as Library, sorryCount: n?.sorryCount ?? 0, arkDependents }
+    })
+    .sort((a, b) => b.arkDependents - a.arkDependents || b.sorryCount - a.sorryCount)
+  const taintedByVcvio = reachable(importers, vcvioSorryIds)
+  let arkOnSorry = 0
+  for (const id of arkIds) if (taintedByVcvio.has(id)) arkOnSorry++
 
   return {
     overall: { ...overall, progress: overall.total ? overall.clean / overall.total : 0 },
@@ -174,6 +240,13 @@ export function computeVerification(g: Graph): VerificationReport {
       total: g.nodes.length,
     },
     layering: { arkToVcvio, arkDirect: arkDirectSet.size, violations, arkOnVcvio, arkTotal },
+    foundation: {
+      baseTotal: base.length,
+      baseClean,
+      cracks,
+      arkOnSorry,
+      arkTotal,
+    },
     impact,
   }
 }
