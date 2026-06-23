@@ -45,6 +45,22 @@ export interface FoundationCrack {
   arkDependents: number
 }
 
+/** Verification load of one subsystem (a module group), for the "where the
+ *  work is" map. Mirrors {@link Tally} so it can drive the same stacked bar. */
+export interface SubsystemLoad {
+  /** group id, e.g. `ArkLib.ProofSystem` */
+  id: string
+  library: Library
+  total: number
+  clean: number
+  tainted: number
+  withSorry: number
+  /** total sorry/admit occurrences across the group's modules */
+  sorryCount: number
+  /** heaviest sorry module in the group — the jump-to entry point */
+  worst: string | null
+}
+
 export interface VerificationReport {
   overall: Tally & { progress: number }
   byLib: Record<Library, Tally>
@@ -85,6 +101,8 @@ export interface VerificationReport {
    * fixed first. Tells a verifier where to actually start.
    */
   readiness: { ready: number; blocked: number }
+  /** where the remaining work lives: sorry-bearing subsystems, heaviest first */
+  subsystems: SubsystemLoad[]
   /** highest-impact unfinished work: ready foundational sorries first */
   impact: ImpactItem[]
 }
@@ -208,6 +226,65 @@ export function computeVerification(g: Graph): VerificationReport {
   let readyCount = 0
   for (const id of sorryIds) if ((blockedByOf.get(id) ?? 0) === 0) readyCount++
 
+  // Where the work lives: per-subsystem (module group) verification load. Only
+  // groups that actually carry a sorry; heaviest by sorry count first. Each
+  // tracks its worst module as a jump-to entry point.
+  const groupAcc = new Map<
+    string,
+    {
+      library: Library
+      total: number
+      clean: number
+      tainted: number
+      withSorry: number
+      sorryCount: number
+      worst: string | null
+      worstCount: number
+    }
+  >()
+  for (const n of g.nodes) {
+    const a =
+      groupAcc.get(n.group) ??
+      {
+        library: n.library,
+        total: 0,
+        clean: 0,
+        tainted: 0,
+        withSorry: 0,
+        sorryCount: 0,
+        worst: null,
+        worstCount: 0,
+      }
+    a.total++
+    if (n.sorryCount > 0) {
+      a.withSorry++
+      a.sorryCount += n.sorryCount
+      if (n.sorryCount > a.worstCount) {
+        a.worst = n.id
+        a.worstCount = n.sorryCount
+      }
+    } else if (tainted.has(n.id)) {
+      a.tainted++
+    } else {
+      a.clean++
+    }
+    groupAcc.set(n.group, a)
+  }
+  const subsystems: SubsystemLoad[] = [...groupAcc.entries()]
+    .filter(([, a]) => a.sorryCount > 0)
+    .map(([id, a]) => ({
+      id,
+      library: a.library,
+      total: a.total,
+      clean: a.clean,
+      tainted: a.tainted,
+      withSorry: a.withSorry,
+      sorryCount: a.sorryCount,
+      worst: a.worst,
+    }))
+    .sort((x, y) => y.sorryCount - x.sorryCount || x.clean / x.total - y.clean / y.total)
+    .slice(0, 7)
+
   // Layering: ArkLib should rest on VCVio, never the reverse.
   let arkToVcvio = 0
   let violations = 0
@@ -280,6 +357,7 @@ export function computeVerification(g: Graph): VerificationReport {
       arkTotal,
     },
     readiness: { ready: readyCount, blocked: sorryIds.length - readyCount },
+    subsystems,
     impact,
   }
 }

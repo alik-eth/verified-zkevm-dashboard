@@ -2,6 +2,7 @@ import { C, libColor, type Library } from '#/lib/graph'
 import type {
   FoundationCrack,
   ImpactItem,
+  SubsystemLoad,
   Tally,
   VerificationReport,
 } from '#/lib/verification'
@@ -75,6 +76,18 @@ export function VerificationPanel({
         <Section title="By library">
           <LibRow name="VCVio" tally={report.byLib.VCVio} />
           <LibRow name="ArkLib" tally={report.byLib.ArkLib} />
+        </Section>
+
+        <Section title="Where the work is">
+          <p className="mb-2 text-[10px] leading-snug text-[var(--ink-faint)]">
+            Sorry-bearing subsystems, heaviest first. Tap to jump to the worst
+            module.
+          </p>
+          <div className="flex flex-col gap-2">
+            {report.subsystems.map((s) => (
+              <SubsystemRow key={s.id} sub={s} onSelect={onSelect} />
+            ))}
+          </div>
         </Section>
 
         <Section title="Foundation · ArkLib on VCVio">
@@ -171,6 +184,38 @@ function StackBar({ tally }: { tally: Tally }) {
       {seg(tally.tainted, TAINT)}
       {seg(tally.withSorry, SORRY)}
     </div>
+  )
+}
+
+function SubsystemRow({
+  sub,
+  onSelect,
+}: {
+  sub: SubsystemLoad
+  onSelect: (moduleId: string) => void
+}) {
+  const pct = sub.total ? Math.round((sub.clean / sub.total) * 100) : 0
+  return (
+    <button
+      onClick={() => sub.worst && onSelect(sub.worst)}
+      title={sub.worst ? `jump to ${sub.worst}` : sub.id}
+      className="w-full rounded-md px-1 py-0.5 text-left transition hover:bg-[rgba(125,148,188,0.08)]"
+    >
+      <div className="flex items-baseline justify-between gap-2 text-[11.5px]">
+        <span className="min-w-0 truncate text-[var(--ink-dim)]">{sub.id}</span>
+        <span className="shrink-0 tabular text-[10px] text-[var(--ink-faint)]">
+          <span style={{ color: SORRY }}>{sub.sorryCount} sorry</span> · {pct}% clean
+        </span>
+      </div>
+      <StackBar
+        tally={{
+          total: sub.total,
+          clean: sub.clean,
+          tainted: sub.tainted,
+          withSorry: sub.withSorry,
+        }}
+      />
+    </button>
   )
 }
 
