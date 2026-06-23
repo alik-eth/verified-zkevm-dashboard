@@ -1,5 +1,7 @@
 import {
   C,
+  blueprintLink,
+  blueprintVscodeLink,
   githubLink,
   libColor,
   vscodeLink,
@@ -187,6 +189,42 @@ function ModuleDetail({
           v={n.blueprint ? `${n.blueprintCount} ref` : '—'}
           tint={n.blueprint ? C.blueprint : undefined}
         />
+        {n.blueprintSites.length > 0 && (
+          <div className="flex flex-col py-1">
+            {n.blueprintSites.map((b, i) => (
+              <div
+                key={`${b.file}:${b.line}:${i}`}
+                className="flex items-center gap-2 border-b border-[var(--hairline)] py-1 text-[11px]"
+              >
+                <span className="shrink-0" style={{ color: C.blueprint }}>
+                  §
+                </span>
+                <code
+                  className="min-w-0 truncate text-[var(--ink-dim)]"
+                  title={`${b.name} — ${b.file}:${b.line}`}
+                >
+                  {b.name}
+                </code>
+                <a
+                  href={blueprintLink(meta, b) ?? undefined}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-auto shrink-0 text-[var(--ink-faint)] hover:text-[var(--blueprint)]"
+                  title={`\\lean{${b.name}} in ${b.file}`}
+                >
+                  gh
+                </a>
+                <a
+                  href={blueprintVscodeLink(meta, b)}
+                  className="shrink-0 text-[var(--ink-faint)] hover:text-[var(--blueprint)]"
+                  title={`blueprint ref in VS Code`}
+                >
+                  vs
+                </a>
+              </div>
+            ))}
+          </div>
+        )}
         <Row k="lines" v={n.loc} />
         <div className="kv border-0">
           <span className="k">path</span>

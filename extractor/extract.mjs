@@ -165,21 +165,30 @@ function moduleDoc(src) {
 // Blueprint coverage (ArkLib ships a leanblueprint that references both libs)
 // ---------------------------------------------------------------------------
 
-/** Collect the set of declaration leaf-names referenced by `\lean{...}` macros. */
-function blueprintLeaves() {
-  const leaves = new Set()
-  const bpDir = join(LIBS.find((l) => l.name === 'ArkLib').dir, 'blueprint')
-  if (!existsSync(bpDir)) return leaves
+/**
+ * Map each declaration leaf-name referenced by a `\lean{…}` macro to the
+ * concrete blueprint locations (file relative to the ArkLib repo + line).
+ */
+function blueprintRefs() {
+  const refs = new Map() // leaf -> [{ file, line }]
+  const arkDir = LIBS.find((l) => l.name === 'ArkLib').dir
+  const bpDir = join(arkDir, 'blueprint')
+  if (!existsSync(bpDir)) return refs
   for (const file of walkAny(bpDir, ['.tex'])) {
-    const src = readFileSync(file, 'utf8')
-    for (const m of src.matchAll(/\\lean\{([^}]+)\}/g)) {
-      for (const name of m[1].split(',')) {
-        const leaf = name.trim().split('.').pop()
-        if (leaf) leaves.add(leaf)
+    const rel = relative(arkDir, file)
+    const lines = readFileSync(file, 'utf8').split('\n')
+    for (let i = 0; i < lines.length; i++) {
+      for (const m of lines[i].matchAll(/\\lean\{([^}]+)\}/g)) {
+        for (const name of m[1].split(',')) {
+          const leaf = name.trim().split('.').pop()
+          if (!leaf) continue
+          if (!refs.has(leaf)) refs.set(leaf, [])
+          refs.get(leaf).push({ file: rel, line: i + 1 })
+        }
       }
     }
   }
-  return leaves
+  return refs
 }
 
 function walkAny(dir, exts, acc = []) {
@@ -216,7 +225,7 @@ function gitPin(libDir) {
 // ---------------------------------------------------------------------------
 
 function build() {
-  const bpLeaves = blueprintLeaves()
+  const bpRefs = blueprintRefs()
   /** module name -> node */
   const nodes = new Map()
   /** module name -> source lines (kept to resolve concrete-usage lines later) */
@@ -236,8 +245,14 @@ function build() {
       const { declCount, declLeaves } = analyzeSource(stripped)
       const sorries = sorriesOf(src)
 
-      let bpCount = 0
-      for (const leaf of declLeaves) if (bpLeaves.has(leaf)) bpCount++
+      let bpCovered = 0
+      const blueprintSites = []
+      for (const leaf of declLeaves) {
+        const sites = bpRefs.get(leaf)
+        if (!sites) continue
+        bpCovered++
+        for (const s of sites) blueprintSites.push({ name: leaf, file: s.file, line: s.line })
+      }
 
       nodes.set(mod, {
         id: mod,
@@ -253,8 +268,9 @@ function build() {
         sorryCount: sorries.length,
         sorries,
         status: sorries.length > 0 ? 'sorry' : 'clean',
-        blueprintCount: bpCount,
-        blueprint: bpCount > 0,
+        blueprintCount: bpCovered,
+        blueprintSites: blueprintSites.slice(0, 30),
+        blueprint: bpCovered > 0,
       })
 
       // Parse imports from the ORIGINAL source (line numbers preserved). Keep the
