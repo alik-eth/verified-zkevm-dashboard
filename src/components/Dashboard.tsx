@@ -6,14 +6,17 @@ import {
   type LensId,
 } from '#/lib/graph'
 import type { Granularity, LayoutKind } from '#/lib/cy'
+import { computeVerification } from '#/lib/verification'
 import { GraphView } from './GraphView'
 import { HeaderBar, LensSwitcher, Legend, SearchBox } from './Hud'
 import { DetailPanel, type Selection } from './DetailPanel'
 import { WorklistDrawer } from './WorklistDrawer'
+import { VerificationPanel } from './VerificationPanel'
 import { HelpOverlay } from './HelpOverlay'
 
 export function Dashboard({ graph }: { graph: Graph }) {
   const agg = useMemo(() => aggregateGroups(graph), [graph])
+  const verif = useMemo(() => computeVerification(graph), [graph])
 
   const [lensId, setLensId] = useState<LensId>('navigate')
   const [granularity, setGranularity] = useState<Granularity>('group')
@@ -22,6 +25,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
   const [search, setSearch] = useState('')
   const [searchCount, setSearchCount] = useState<number | null>(null)
   const [worklistOpen, setWorklistOpen] = useState(false)
+  const [tallyOpen, setTallyOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -105,7 +109,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
     setSelectedId(null)
     setSearch('')
   }
-  function handleWorklistSelect(moduleId: string) {
+  function focusModule(moduleId: string) {
     const node = graph.nodes.find((n) => n.id === moduleId)
     if (!node) return
     setGranularity('module')
@@ -113,6 +117,15 @@ export function Dashboard({ graph }: { graph: Graph }) {
     setSelectedId(moduleId)
     setSearch('')
     setSearchCount(null)
+    setWorklistOpen(false)
+    setTallyOpen(false)
+  }
+  function toggleWorklist() {
+    setWorklistOpen((v) => !v)
+    setTallyOpen(false)
+  }
+  function toggleTally() {
+    setTallyOpen((v) => !v)
     setWorklistOpen(false)
   }
 
@@ -176,19 +189,27 @@ export function Dashboard({ graph }: { graph: Graph }) {
             onShowAll={showAllModules}
             onOverview={resetScope}
           />
-          <WorklistToggle
-            active={worklistOpen}
-            onClick={() => setWorklistOpen((v) => !v)}
-          />
+          <PillToggle active={tallyOpen} onClick={toggleTally}>
+            ✓ {Math.round(verif.overall.progress * 100)}% verified
+          </PillToggle>
+          <PillToggle active={worklistOpen} onClick={toggleWorklist}>
+            Worklist
+          </PillToggle>
         </div>
 
-        {/* worklist drawer */}
+        {/* left drawer — worklist or tally (mutually exclusive) */}
         <div className="absolute left-3 top-[140px] bottom-3 flex max-h-[calc(100%-152px)] items-start">
           <WorklistDrawer
             graph={graph}
             open={worklistOpen}
-            onSelect={handleWorklistSelect}
+            onSelect={focusModule}
             onClose={() => setWorklistOpen(false)}
+          />
+          <VerificationPanel
+            report={verif}
+            open={tallyOpen}
+            onSelect={focusModule}
+            onClose={() => setTallyOpen(false)}
           />
         </div>
 
@@ -267,33 +288,26 @@ function ScopeBar({
   )
 }
 
-function WorklistToggle({
+function PillToggle({
   active,
   onClick,
+  children,
 }: {
   active: boolean
   onClick: () => void
+  children: React.ReactNode
 }) {
   return (
     <button
       onClick={onClick}
       aria-pressed={active}
-      title="Toggle worklist of modules needing attention"
       className="panel flex items-center gap-2 px-3 py-2 text-[10px] uppercase tracking-[0.12em] transition"
       style={{
         color: active ? 'var(--bg)' : 'var(--ink-dim)',
         background: active ? 'var(--ink-dim)' : undefined,
       }}
     >
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
-        <path
-          d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-      </svg>
-      Worklist
+      {children}
     </button>
   )
 }

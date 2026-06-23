@@ -1,0 +1,209 @@
+import { C, libColor, type Library } from '#/lib/graph'
+import type { ImpactItem, Tally, VerificationReport } from '#/lib/verification'
+
+const CLEAN = C.ok
+const TAINT = C.blueprint
+const SORRY = C.bad
+
+export function VerificationPanel({
+  report,
+  open,
+  onSelect,
+  onClose,
+}: {
+  report: VerificationReport
+  open: boolean
+  onSelect: (moduleId: string) => void
+  onClose: () => void
+}) {
+  if (!open) return null
+  const o = report.overall
+  const pct = Math.round(o.progress * 100)
+
+  return (
+    <aside className="panel slidein pointer-events-auto flex w-[340px] flex-col overflow-hidden">
+      <header className="flex items-start justify-between border-b border-[var(--hairline)] px-4 py-3">
+        <div>
+          <div className="eyebrow">Verification tally</div>
+          <div className="tk mt-1 text-[13px] text-[var(--ink)]">
+            How far to verified?
+          </div>
+        </div>
+        <button
+          onClick={onClose}
+          className="text-[var(--ink-faint)] hover:text-[var(--ink)]"
+          aria-label="close"
+        >
+          ✕
+        </button>
+      </header>
+
+      <div className="scroll flex flex-col gap-5 overflow-y-auto px-4 py-4">
+        {/* headline progress */}
+        <div>
+          <div className="flex items-baseline gap-2">
+            <span className="kpi-num tabular" style={{ color: CLEAN }}>
+              {pct}%
+            </span>
+            <span className="text-[11.5px] leading-tight text-[var(--ink-dim)]">
+              of the stack is fully proven
+              <br />
+              (no sorry anywhere in its imports)
+            </span>
+          </div>
+          <StackBar tally={o} />
+          <div className="mt-2 text-[11.5px] text-[var(--ink)]">
+            {o.tainted + o.withSorry} modules to go
+            <span className="text-[var(--ink-faint)]">
+              {' '}
+              · {o.withSorry} with sorry, {o.tainted} blocked by them
+            </span>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--ink-dim)]">
+            <Swatch c={CLEAN} t={`${o.clean} clean`} />
+            <Swatch c={TAINT} t={`${o.tainted} dep. on sorry`} />
+            <Swatch c={SORRY} t={`${o.withSorry} has sorry`} />
+          </div>
+        </div>
+
+        <Section title="By library">
+          <LibRow name="VCVio" tally={report.byLib.VCVio} />
+          <LibRow name="ArkLib" tally={report.byLib.ArkLib} />
+        </Section>
+
+        <Section title="Layering health">
+          <Check
+            ok
+            label={`ArkLib → VCVio · ${report.layering.arkToVcvio} imports`}
+          />
+          <Check
+            ok={report.layering.violations === 0}
+            label={`No VCVio → ArkLib · ${report.layering.violations} violation${
+              report.layering.violations === 1 ? '' : 's'
+            }`}
+          />
+          <div className="kv border-0 pt-1">
+            <span className="k">ArkLib on VCVio foundation</span>
+            <span className="v tabular">
+              {report.layering.arkOnVcvio} / {report.layering.arkTotal}
+            </span>
+          </div>
+        </Section>
+
+        <Section title="Blueprint coverage">
+          <Bar value={report.blueprint.covered / report.blueprint.total} color={TAINT} />
+          <div className="mt-1.5 text-[11px] text-[var(--ink-dim)]">
+            {report.blueprint.covered} / {report.blueprint.total} modules mapped to the
+            blueprint
+          </div>
+        </Section>
+
+        <Section title="Highest-impact sorries">
+          <p className="mb-1.5 text-[10px] leading-snug text-[var(--ink-faint)]">
+            Ranked by blast radius — modules transitively tainted. Fix these first.
+          </p>
+          <div className="flex flex-col gap-1">
+            {report.impact.map((i) => (
+              <ImpactRow key={i.id} item={i} onSelect={onSelect} />
+            ))}
+          </div>
+        </Section>
+
+        <p className="text-[10px] leading-snug text-[var(--ink-faint)]">
+          Heuristic (Phase 1): textual sorry, closures within the VCVio/ArkLib stack
+          (Mathlib assumed sound). Phase 2 makes this exact via CollectAxioms.
+        </p>
+      </div>
+    </aside>
+  )
+}
+
+function StackBar({ tally }: { tally: Tally }) {
+  const total = Math.max(1, tally.total)
+  const seg = (n: number, c: string) =>
+    n > 0 ? <span style={{ width: `${(n / total) * 100}%`, background: c }} /> : null
+  return (
+    <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-[rgba(125,148,188,0.12)]">
+      {seg(tally.clean, CLEAN)}
+      {seg(tally.tainted, TAINT)}
+      {seg(tally.withSorry, SORRY)}
+    </div>
+  )
+}
+
+function Bar({ value, color }: { value: number; color: string }) {
+  return (
+    <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-[rgba(125,148,188,0.12)]">
+      <span style={{ width: `${Math.round(value * 100)}%`, background: color }} />
+    </div>
+  )
+}
+
+function LibRow({ name, tally }: { name: Library; tally: Tally }) {
+  const pct = tally.total ? Math.round((tally.clean / tally.total) * 100) : 0
+  return (
+    <div className="py-1.5">
+      <div className="flex items-baseline justify-between text-[12px]">
+        <span className="flex items-center gap-2">
+          <span className="dot" style={{ color: libColor(name), background: libColor(name) }} />
+          {name}
+        </span>
+        <span className="tabular text-[var(--ink-dim)]">{pct}% clean</span>
+      </div>
+      <StackBar tally={tally} />
+    </div>
+  )
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="eyebrow mb-2">{title}</div>
+      {children}
+    </div>
+  )
+}
+
+function Swatch({ c, t }: { c: string; t: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="dot" style={{ color: c, background: c }} />
+      {t}
+    </span>
+  )
+}
+
+function Check({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <div className="flex items-center gap-2 py-1 text-[12px]">
+      <span style={{ color: ok ? CLEAN : SORRY }}>{ok ? '✓' : '✗'}</span>
+      <span className="text-[var(--ink-dim)]">{label}</span>
+    </div>
+  )
+}
+
+function ImpactRow({
+  item,
+  onSelect,
+}: {
+  item: ImpactItem
+  onSelect: (moduleId: string) => void
+}) {
+  return (
+    <button
+      onClick={() => onSelect(item.id)}
+      className="flex items-center gap-2.5 rounded-md px-1.5 py-1 text-left transition hover:bg-[rgba(125,148,188,0.08)]"
+      title={item.id}
+    >
+      <span
+        className="tabular shrink-0 rounded px-1.5 py-0.5 text-[10px]"
+        style={{ background: 'rgba(255,93,108,0.16)', color: SORRY, minWidth: 42, textAlign: 'center' }}
+      >
+        {item.dependents}
+      </span>
+      <span className="min-w-0 truncate text-[11px] text-[var(--ink-dim)]">
+        {item.id}
+      </span>
+    </button>
+  )
+}
