@@ -101,6 +101,23 @@ export interface VerificationReport {
    * fixed first. Tells a verifier where to actually start.
    */
   readiness: { ready: number; blocked: number }
+  /**
+   * Where the progress bar moves after one focused round: close exactly the
+   * ready (closeable-now) sorries and see how far the stack advances and how
+   * big the next front becomes. Makes the headline forward-looking.
+   */
+  forecast: {
+    /** sorries closeable right now (= readiness.ready) */
+    ready: number
+    /** modules transitively clean after the ready set is closed */
+    projectedClean: number
+    /** projectedClean as a fraction of the whole stack */
+    projectedProgress: number
+    /** projectedClean − current clean: modules this round turns green */
+    newlyClean: number
+    /** still-open sorries that become ready once this round lands */
+    nextReady: number
+  }
   /** where the remaining work lives: sorry-bearing subsystems, heaviest first */
   subsystems: SubsystemLoad[]
   /** highest-impact unfinished work: ready foundational sorries first */
@@ -156,13 +173,15 @@ export function computeVerification(g: Graph): VerificationReport {
   const sorrySet = new Set(sorryIds)
   const tainted = reachable(importers, sorryIds)
 
-  // Readiness: how many sorry-modules sit upstream of each sorry. Zero means
-  // its import closure is otherwise clean, so its own sorry is closeable now.
+  // Readiness: which sorry-modules sit upstream of each sorry. None means its
+  // import closure is otherwise clean, so its own sorry is closeable now.
+  const upstreamSorriesOf = new Map<string, string[]>()
   const blockedByOf = new Map<string, number>()
   for (const sid of sorryIds) {
-    let upstream = 0
-    for (const x of reachable(imports, [sid])) if (x !== sid && sorrySet.has(x)) upstream++
-    blockedByOf.set(sid, upstream)
+    const ups: string[] = []
+    for (const x of reachable(imports, [sid])) if (x !== sid && sorrySet.has(x)) ups.push(x)
+    upstreamSorriesOf.set(sid, ups)
+    blockedByOf.set(sid, ups.length)
   }
 
   const overall = emptyTally()
@@ -225,6 +244,18 @@ export function computeVerification(g: Graph): VerificationReport {
     .slice(0, 8)
   let readyCount = 0
   for (const id of sorryIds) if ((blockedByOf.get(id) ?? 0) === 0) readyCount++
+
+  // Forecast: project the bar after closing exactly the ready set. A module is
+  // clean-after iff it isn't a still-open sorry and isn't tainted by one.
+  const readySet = new Set(sorryIds.filter((id) => (blockedByOf.get(id) ?? 0) === 0))
+  const remainingSorry = new Set(sorryIds.filter((id) => !readySet.has(id)))
+  const taintAfter = reachable(importers, [...remainingSorry])
+  let projectedClean = 0
+  for (const n of g.nodes) if (!remainingSorry.has(n.id) && !taintAfter.has(n.id)) projectedClean++
+  let nextReady = 0
+  for (const id of remainingSorry) {
+    if ((upstreamSorriesOf.get(id) ?? []).every((u) => readySet.has(u))) nextReady++
+  }
 
   // Where the work lives: per-subsystem (module group) verification load. Only
   // groups that actually carry a sorry; heaviest by sorry count first. Each
@@ -357,6 +388,13 @@ export function computeVerification(g: Graph): VerificationReport {
       arkTotal,
     },
     readiness: { ready: readyCount, blocked: sorryIds.length - readyCount },
+    forecast: {
+      ready: readyCount,
+      projectedClean,
+      projectedProgress: overall.total ? projectedClean / overall.total : 0,
+      newlyClean: projectedClean - overall.clean,
+      nextReady,
+    },
     subsystems,
     impact,
   }

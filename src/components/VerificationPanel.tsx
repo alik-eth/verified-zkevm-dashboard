@@ -25,7 +25,9 @@ export function VerificationPanel({
   if (!open) return null
   const o = report.overall
   const f = report.foundation
+  const fc = report.forecast
   const pct = Math.round(o.progress * 100)
+  const projPct = Math.round(fc.projectedProgress * 100)
 
   return (
     <aside className="panel slidein pointer-events-auto flex min-h-0 w-[340px] flex-col overflow-hidden">
@@ -71,6 +73,29 @@ export function VerificationPanel({
             <Swatch c={TAINT} t={`${o.tainted} dep. on sorry`} />
             <Swatch c={SORRY} t={`${o.withSorry} has sorry`} />
           </div>
+          {fc.ready > 0 && (
+            <div className="mt-3 rounded-lg border border-[var(--hairline)] bg-[rgba(70,224,161,0.05)] px-2.5 py-2">
+              <div className="eyebrow" style={{ color: CLEAN }}>
+                ▸ next round
+              </div>
+              <div className="mt-1 text-[11px] leading-snug text-[var(--ink-dim)]">
+                closing the <span style={{ color: CLEAN }}>{fc.ready} ready</span> sorries
+                lifts the bar to{' '}
+                <span className="tabular" style={{ color: CLEAN }}>
+                  {projPct}%
+                </span>{' '}
+                <span className="text-[var(--ink-faint)]">
+                  (+{fc.newlyClean} modules)
+                </span>
+                {fc.nextReady > 0 && (
+                  <>
+                    {' '}
+                    — then {fc.nextReady} more become closeable.
+                  </>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         <Section title="By library">
