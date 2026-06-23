@@ -1,0 +1,21 @@
+#!/usr/bin/env sh
+# Tight-codestyle pre-commit gate: no loose casts / `any` / suppressions, and a
+# clean typecheck. Activate with `pnpm run hooks:install` (sets core.hooksPath).
+set -e
+
+staged=$(git diff --cached --name-only --diff-filter=ACM \
+  | grep -E '\.(ts|tsx|mjs|cjs|js|jsx)$' \
+  | grep -vE 'vendor/|node_modules/|\.gen\.(ts|js)$' || true)
+
+if [ -z "$staged" ]; then
+  exit 0
+fi
+
+echo "▸ codestyle"
+printf '%s\n' "$staged" | xargs node scripts/check-codestyle.mjs
+
+echo "▸ typecheck"
+pnpm exec tsr generate >/dev/null 2>&1 || true
+pnpm exec tsc --noEmit
+
+echo "✓ codestyle + types OK"

@@ -11,6 +11,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "regen": "node extractor/extract.mjs",
+    "lint:style": "node scripts/check-codestyle.mjs",
+    "typecheck": "tsr generate && tsc --noEmit",
+    "hooks:install": "git config core.hooksPath .githooks",
     "test": "vitest run"
   },
   "dependencies": {

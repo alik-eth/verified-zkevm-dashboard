@@ -42,7 +42,7 @@ export function GraphView(props: Props) {
       const cytoscape = (await import('cytoscape')).default
       try {
         const elk = (await import('cytoscape-elk')).default
-        cytoscape.use(elk as never)
+        cytoscape.use(elk)
         elkRef.current = true
       } catch {
         elkRef.current = false
@@ -101,7 +101,6 @@ export function GraphView(props: Props) {
       applyHighlight(cy, props.selectedId, props.search)
     })
     layout.run()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, props.granularity, props.focusGroup, props.graph, props.agg])
 
   // recolour on lens change
@@ -109,7 +108,6 @@ export function GraphView(props: Props) {
     const cy = cyRef.current
     if (!cy) return
     decorate(cy, props.lens, props.granularity, props.graph, props.agg)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.lens])
 
   // re-layout when the layout kind changes
@@ -120,7 +118,6 @@ export function GraphView(props: Props) {
     const layout = cy.layout(layoutOptions(props.layoutKind, elkRef.current))
     layout.on('layoutstop', () => setBusy(false))
     layout.run()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.layoutKind])
 
   // highlight on selection / search change
@@ -129,7 +126,6 @@ export function GraphView(props: Props) {
     if (!cy) return
     const hits = applyHighlight(cy, props.selectedId, props.search)
     if (props.search.trim()) props.onSearchCount(hits)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.selectedId, props.search])
 
   return (
