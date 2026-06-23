@@ -28,8 +28,15 @@ interface Props {
 
 interface Tip {
   id: string
+  lib: string
+  kind: string
   status: string
   decls: number
+  mods: number
+  sorry: number
+  bp: number
+  indeg: number
+  outdeg: number
   x: number
   y: number
 }
@@ -87,12 +94,25 @@ export function GraphView(props: Props) {
       cy.on('mouseover', 'node', (e) => {
         const n = e.target
         const pos = e.renderedPosition ?? n.renderedPosition()
-        const status = n.data('status')
-        const decls = n.data('decls')
+        const num = (k: string): number => {
+          const v = n.data(k)
+          return typeof v === 'number' ? v : 0
+        }
+        const str = (k: string): string => {
+          const v = n.data(k)
+          return typeof v === 'string' ? v : '—'
+        }
         setTip({
           id: n.id(),
-          status: typeof status === 'string' ? status : '—',
-          decls: typeof decls === 'number' ? decls : 0,
+          lib: str('lib'),
+          kind: str('kind'),
+          status: str('status'),
+          decls: num('decls'),
+          mods: num('mods'),
+          sorry: num('sorry'),
+          bp: num('bp'),
+          indeg: num('indeg'),
+          outdeg: num('outdeg'),
           x: pos.x,
           y: pos.y,
         })
@@ -176,12 +196,28 @@ export function GraphView(props: Props) {
         >
           <span className="cy-tip-id">{tip.id}</span>
           <span className="cy-tip-meta">
-            <span className={tip.status === 'sorry' ? 'cy-tip-sorry' : 'cy-tip-ok'}>
-              {tip.status}
-            </span>
-            <span className="cy-tip-sep">·</span>
-            {tip.decls} decl{tip.decls === 1 ? '' : 's'}
+            {tip.lib} · {tip.kind}
           </span>
+          <div className="cy-tip-row">
+            {tip.kind === 'cluster' && (
+              <span>
+                {tip.mods} module{tip.mods === 1 ? '' : 's'}
+              </span>
+            )}
+            <span>
+              {tip.decls} decl{tip.decls === 1 ? '' : 's'}
+            </span>
+            {tip.sorry > 0 ? (
+              <span className="cy-tip-sorry">◆ {tip.sorry} sorry</span>
+            ) : (
+              <span className="cy-tip-ok">no textual sorry</span>
+            )}
+            {tip.bp > 0 && <span className="cy-tip-bp">{tip.bp} blueprint</span>}
+          </div>
+          <div className="cy-tip-row cy-tip-faint">
+            <span>↓ imported by {tip.indeg}</span>
+            <span>↑ imports {tip.outdeg}</span>
+          </div>
         </div>
       )}
       {busy && (

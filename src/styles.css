@@ -131,11 +131,28 @@ body {
   align-items: center;
   gap: 6px;
 }
-.cy-tip-ok {
+.cy-tip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 3px;
+  font-family: var(--mono);
+  font-size: 11px;
   color: var(--ink-dim);
 }
+.cy-tip-faint {
+  margin-top: 1px;
+  color: var(--ink-faint);
+  font-size: 10.5px;
+}
+.cy-tip-ok {
+  color: var(--ok);
+}
 .cy-tip-sorry {
-  color: #ff5d6c;
+  color: var(--bad);
+}
+.cy-tip-bp {
+  color: var(--blueprint);
 }
 .cy-tip-sep {
   color: var(--ink-faint);

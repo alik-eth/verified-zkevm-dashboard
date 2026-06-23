@@ -1,6 +1,13 @@
 import type { RefObject } from 'react'
 import type { GMeta } from '#/lib/graph'
-import { C, LENSES, type Lens, type LensId } from '#/lib/graph'
+import {
+  C,
+  LENSES,
+  MAIN_AREAS,
+  areaColor,
+  type Lens,
+  type LensId,
+} from '#/lib/graph'
 
 // --- header wordmark + KPIs ------------------------------------------------
 
@@ -134,10 +141,7 @@ const LEGENDS: Record<LensId, Array<{ c: string; t: string }>> = {
     { c: C.ok, t: 'clean' },
     { c: C.bad, t: 'has sorry / admit' },
   ],
-  navigate: [
-    { c: C.vcvio, t: 'VCVio' },
-    { c: C.arklib, t: 'ArkLib' },
-  ],
+  navigate: MAIN_AREAS.map((a) => ({ c: areaColor(a), t: a })),
   architecture: [
     { c: C.vcvio, t: 'VCVio' },
     { c: C.arklib, t: 'ArkLib' },
@@ -173,6 +177,11 @@ export function Legend({ lens }: { lens: Lens }) {
       {lens.id === 'architecture' && (
         <p className="mt-1 max-w-[210px] text-[10px] leading-snug text-[var(--ink-faint)]">
           Cross-lib imports are dashed; the arrow points to the dependency.
+        </p>
+      )}
+      {lens.id === 'navigate' && (
+        <p className="mt-1 max-w-[210px] text-[10px] leading-snug text-[var(--ink-faint)]">
+          …and every other top-level namespace gets its own hue.
         </p>
       )}
     </div>
