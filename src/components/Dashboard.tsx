@@ -10,6 +10,7 @@ import { GraphView } from './GraphView'
 import { HeaderBar, LensSwitcher, Legend, SearchBox } from './Hud'
 import { DetailPanel, type Selection } from './DetailPanel'
 import { WorklistDrawer } from './WorklistDrawer'
+import { HelpOverlay } from './HelpOverlay'
 
 export function Dashboard({ graph }: { graph: Graph }) {
   const agg = useMemo(() => aggregateGroups(graph), [graph])
@@ -21,19 +22,31 @@ export function Dashboard({ graph }: { graph: Graph }) {
   const [search, setSearch] = useState('')
   const [searchCount, setSearchCount] = useState<number | null>(null)
   const [worklistOpen, setWorklistOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
   const lens = lensById(lensId)
 
-  // Keyboard layer: `/` focuses search; Escape progressively clears
-  // (search → selection → worklist) — standard dev-tool affordances.
+  // Keyboard layer: `?` toggles help; `/` focuses search; Escape closes the
+  // help modal first, then progressively clears (search → selection → worklist).
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (helpOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          setHelpOpen(false)
+        }
+        return
+      }
       const el = e.target
       const typing =
         el instanceof HTMLElement &&
         (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
-      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const plain = !e.metaKey && !e.ctrlKey && !e.altKey
+      if (e.key === '?' && !typing && plain) {
+        e.preventDefault()
+        setHelpOpen(true)
+      } else if (e.key === '/' && !typing && plain) {
         e.preventDefault()
         searchRef.current?.focus()
       } else if (e.key === 'Escape') {
@@ -50,7 +63,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [search, selectedId, worklistOpen])
+  }, [helpOpen, search, selectedId, worklistOpen])
 
   const layoutKind: LayoutKind =
     lensId === 'architecture' || (granularity === 'module' && !!focusGroup)
@@ -139,6 +152,14 @@ export function Dashboard({ graph }: { graph: Graph }) {
                 count={searchCount}
               />
             </div>
+            <button
+              className="help-fab"
+              onClick={() => setHelpOpen(true)}
+              aria-label="How to navigate"
+              title="How to navigate (?)"
+            >
+              ?
+            </button>
           </div>
         </div>
 
@@ -194,6 +215,8 @@ export function Dashboard({ graph }: { graph: Graph }) {
           </div>
         </div>
       </div>
+
+      <HelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   )
 }
