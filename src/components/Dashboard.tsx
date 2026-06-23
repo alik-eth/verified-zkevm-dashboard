@@ -1,0 +1,211 @@
+import { useMemo, useState } from 'react'
+import {
+  aggregateGroups,
+  lensById,
+  type Graph,
+  type LensId,
+} from '#/lib/graph'
+import type { Granularity, LayoutKind } from '#/lib/cy'
+import { GraphView } from './GraphView'
+import { HeaderBar, LensSwitcher, Legend, SearchBox } from './Hud'
+import { DetailPanel, type Selection } from './DetailPanel'
+
+export function Dashboard({ graph }: { graph: Graph }) {
+  const agg = useMemo(() => aggregateGroups(graph), [graph])
+
+  const [lensId, setLensId] = useState<LensId>('navigate')
+  const [granularity, setGranularity] = useState<Granularity>('group')
+  const [focusGroup, setFocusGroup] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [searchCount, setSearchCount] = useState<number | null>(null)
+
+  const lens = lensById(lensId)
+
+  const layoutKind: LayoutKind =
+    lensId === 'architecture' || (granularity === 'module' && !!focusGroup)
+      ? 'flow'
+      : 'organic'
+
+  const selection: Selection = useMemo(() => {
+    if (!selectedId) return null
+    if (granularity === 'group') {
+      const g = agg.groups.find((x) => x.id === selectedId)
+      return g ? { kind: 'group', group: g } : null
+    }
+    const n = graph.nodes.find((x) => x.id === selectedId)
+    return n ? { kind: 'module', node: n } : null
+  }, [selectedId, granularity, agg, graph])
+
+  const focusCount = useMemo(
+    () => (focusGroup ? graph.nodes.filter((n) => n.group === focusGroup).length : 0),
+    [focusGroup, graph],
+  )
+
+  function resetScope() {
+    setGranularity('group')
+    setFocusGroup(null)
+    setSelectedId(null)
+    setSearch('')
+  }
+  function drillInto(group: string) {
+    setGranularity('module')
+    setFocusGroup(group)
+    setSelectedId(null)
+    setSearch('')
+  }
+  function showAllModules() {
+    setGranularity('module')
+    setFocusGroup(null)
+    setSelectedId(null)
+    setSearch('')
+  }
+
+  return (
+    <div className="fixed inset-0 overflow-hidden">
+      <div className="console-bg" />
+      <div className="console-grid" />
+      <div className="console-grain" />
+      <div className="scanline" />
+
+      <GraphView
+        graph={graph}
+        agg={agg}
+        lens={lens}
+        granularity={granularity}
+        focusGroup={focusGroup}
+        layoutKind={layoutKind}
+        search={search}
+        selectedId={selectedId}
+        onPick={(id) => setSelectedId(id)}
+        onSearchCount={(n) => setSearchCount(n)}
+      />
+
+      {/* HUD overlay */}
+      <div className="pointer-events-none absolute inset-0 z-20">
+        {/* top bar */}
+        <div className="panel reveal pointer-events-auto absolute inset-x-3 top-3 flex items-center justify-between gap-4 px-2 py-1.5">
+          <HeaderBar meta={graph.meta} />
+          <div className="flex items-center gap-3 pr-2">
+            <LensSwitcher lens={lens} onChange={setLensId} />
+            <div className="w-[230px]">
+              <SearchBox
+                value={search}
+                onChange={(v) => {
+                  setSearch(v)
+                  if (!v.trim()) setSearchCount(null)
+                }}
+                count={searchCount}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* scope control */}
+        <div className="reveal pointer-events-auto absolute left-3 top-[88px]">
+          <ScopeBar
+            granularity={granularity}
+            focusGroup={focusGroup}
+            focusCount={focusCount}
+            groupCount={agg.groups.length}
+            moduleCount={graph.meta.counts.modules}
+            onShowAll={showAllModules}
+            onOverview={resetScope}
+          />
+        </div>
+
+        {/* detail panel */}
+        <div className="absolute right-3 top-[88px] bottom-3 flex max-h-[calc(100%-100px)] items-start">
+          <DetailPanel
+            meta={graph.meta}
+            selection={selection}
+            onClose={() => setSelectedId(null)}
+            onDrill={drillInto}
+          />
+        </div>
+
+        {/* bottom-left legend */}
+        <div className="pointer-events-auto absolute bottom-3 left-3">
+          <Legend lens={lens} />
+        </div>
+
+        {/* footer meta */}
+        <div className="pointer-events-none absolute bottom-3 right-3 text-right">
+          <div className="eyebrow leading-relaxed">
+            phase {graph.meta.phase} · {graph.meta.counts.imports.toLocaleString()} edges
+            <br />
+            VCVio @{graph.meta.repos.VCVio.pin?.slice(0, 7)} · ArkLib @
+            {graph.meta.repos.ArkLib.pin?.slice(0, 7)}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ScopeBar({
+  granularity,
+  focusGroup,
+  focusCount,
+  groupCount,
+  moduleCount,
+  onShowAll,
+  onOverview,
+}: {
+  granularity: Granularity
+  focusGroup: string | null
+  focusCount: number
+  groupCount: number
+  moduleCount: number
+  onShowAll: () => void
+  onOverview: () => void
+}) {
+  const label = focusGroup
+    ? `${focusGroup} · ${focusCount} modules`
+    : granularity === 'group'
+      ? `Overview · ${groupCount} clusters`
+      : `All modules · ${moduleCount}`
+
+  return (
+    <div className="panel flex items-center gap-3 px-3 py-2">
+      <span className="eyebrow">scope</span>
+      <span className="text-[12px] text-[var(--ink)]">{label}</span>
+      <div className="ml-1 flex items-center gap-1">
+        {(focusGroup || granularity === 'module') && (
+          <Pill onClick={onOverview} active={false}>
+            ← overview
+          </Pill>
+        )}
+        <Pill onClick={onOverview} active={granularity === 'group'}>
+          clusters
+        </Pill>
+        <Pill onClick={onShowAll} active={granularity === 'module' && !focusGroup}>
+          all
+        </Pill>
+      </div>
+    </div>
+  )
+}
+
+function Pill({
+  children,
+  onClick,
+  active,
+}: {
+  children: React.ReactNode
+  onClick: () => void
+  active: boolean
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="rounded-md px-2 py-1 text-[10px] uppercase tracking-[0.12em] transition"
+      style={{
+        color: active ? 'var(--bg)' : 'var(--ink-faint)',
+        background: active ? 'var(--ink-dim)' : 'transparent',
+      }}
+    >
+      {children}
+    </button>
+  )
+}

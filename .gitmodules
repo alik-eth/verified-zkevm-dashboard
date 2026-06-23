@@ -1,0 +1,6 @@
+[submodule "vendor/VCV-io"]
+	path = vendor/VCV-io
+	url = https://github.com/Verified-zkEVM/VCV-io
+[submodule "vendor/ArkLib"]
+	path = vendor/ArkLib
+	url = https://github.com/Verified-zkEVM/ArkLib.git

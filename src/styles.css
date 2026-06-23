@@ -1,0 +1,318 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;0,600;1,400&family=Martian+Mono:wght@300;400;600;800&display=swap');
+@import 'tailwindcss';
+
+/* =========================================================================
+   Proof Console — design tokens
+   A dark blueprint/phosphor instrument for traversing the Verified-zkEVM
+   proof graph. Mono-forward, HUD panels floating over a glowing graph.
+   ========================================================================= */
+
+:root {
+  --bg: #06080d;
+  --bg-2: #090d15;
+  --panel: rgba(14, 19, 29, 0.74);
+  --panel-2: rgba(18, 24, 36, 0.92);
+  --hairline: rgba(125, 148, 188, 0.14);
+  --hairline-lit: rgba(125, 148, 188, 0.34);
+
+  --ink: #e8eef9;
+  --ink-dim: #94a3bd;
+  --ink-faint: #54607a;
+
+  /* library hues */
+  --vcvio: #2fd6c3; /* teal phosphor */
+  --arklib: #9f8cff; /* indigo violet */
+
+  /* status hues */
+  --ok: #46e0a1; /* clean / proved */
+  --bad: #ff5d6c; /* sorry / admit */
+  --blueprint: #f5c451; /* blueprint-covered */
+
+  --grid-line: rgba(86, 132, 180, 0.055);
+  --shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.85);
+
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --display: 'Martian Mono', 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-feature-settings: 'ss01', 'zero';
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* --- atmospheric background layers ----------------------------------------- */
+.console-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 78% -10%, rgba(47, 214, 195, 0.08), transparent 55%),
+    radial-gradient(100% 80% at 12% 110%, rgba(159, 140, 255, 0.09), transparent 55%),
+    linear-gradient(180deg, var(--bg-2), var(--bg));
+}
+.console-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(circle at 50% 45%, #000 35%, transparent 92%);
+}
+.console-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* --- panels (HUD glass) ---------------------------------------------------- */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  backdrop-filter: blur(14px) saturate(1.2);
+  box-shadow: var(--shadow);
+}
+
+/* --- typography helpers ---------------------------------------------------- */
+.tk {
+  font-family: var(--display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.eyebrow {
+  font-family: var(--display);
+  font-size: 9.5px;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- segmented lens switcher ----------------------------------------------- */
+.seg {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 11px;
+  background: rgba(8, 12, 19, 0.6);
+  border: 1px solid var(--hairline);
+}
+.seg button {
+  position: relative;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-faint);
+  font-family: var(--display);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease;
+  white-space: nowrap;
+}
+.seg button:hover {
+  color: var(--ink-dim);
+}
+.seg button[data-active='true'] {
+  color: var(--bg);
+  background: var(--lens, var(--vcvio));
+  box-shadow: 0 0 18px -2px var(--lens, var(--vcvio));
+}
+
+/* --- search ---------------------------------------------------------------- */
+.search input {
+  background: transparent;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  width: 100%;
+  letter-spacing: 0.01em;
+}
+.search input::placeholder {
+  color: var(--ink-faint);
+}
+
+/* --- KPI ------------------------------------------------------------------- */
+.kpi-num {
+  font-family: var(--display);
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+.kpi-label {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  font-family: var(--display);
+}
+
+/* --- chips / dots ---------------------------------------------------------- */
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 10px 0 currentColor;
+}
+.live {
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+/* --- detail panel rows ----------------------------------------------------- */
+.kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+}
+.kv .k {
+  color: var(--ink-faint);
+  letter-spacing: 0.06em;
+}
+.kv .v {
+  color: var(--ink);
+  text-align: right;
+  word-break: break-all;
+}
+
+.linklike {
+  color: var(--vcvio);
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(47, 214, 195, 0.4);
+  cursor: pointer;
+}
+.linklike:hover {
+  filter: brightness(1.2);
+}
+
+/* --- scrollbars ------------------------------------------------------------ */
+.scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll::-webkit-scrollbar-thumb {
+  background: rgba(125, 148, 188, 0.22);
+  border-radius: 8px;
+}
+.scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* --- animations ------------------------------------------------------------ */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes scan {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100vh);
+  }
+}
+.reveal {
+  animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.slidein {
+  animation: slideIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* a faint sweeping scanline for CRT atmosphere */
+.scanline {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 140px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(47, 214, 195, 0.04),
+    transparent
+  );
+  animation: scan 9s linear infinite;
+}
+
+.loading-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(125, 148, 188, 0.04),
+    rgba(125, 148, 188, 0.14),
+    rgba(125, 148, 188, 0.04)
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

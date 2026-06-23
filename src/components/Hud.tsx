@@ -1,0 +1,157 @@
+import type { GMeta } from '#/lib/graph'
+import { C, LENSES, type Lens, type LensId } from '#/lib/graph'
+
+// --- header wordmark + KPIs ------------------------------------------------
+
+export function HeaderBar({ meta }: { meta: GMeta }) {
+  const s = meta.summary.libraries
+  const totalModules = meta.counts.modules
+  const totalDecls = s.VCVio.decls + s.ArkLib.decls
+  const sorryModules = s.VCVio.sorryModules + s.ArkLib.sorryModules
+  const blueprint = s.VCVio.blueprintModules + s.ArkLib.blueprintModules
+
+  return (
+    <header className="reveal pointer-events-auto flex items-center gap-5 px-5 py-3">
+      <div className="flex items-center gap-3">
+        <Logo />
+        <div className="leading-tight">
+          <div className="tk text-[13px] text-[var(--ink)]">Proof Console</div>
+          <div className="eyebrow">Verified·zkEVM — VCVio × ArkLib</div>
+        </div>
+      </div>
+
+      <div className="ml-3 hidden h-9 w-px bg-[var(--hairline)] md:block" />
+
+      <div className="hidden items-stretch gap-6 md:flex">
+        <Kpi label="modules" value={totalModules} tint={C.vcvio} />
+        <Kpi label="declarations" value={totalDecls} tint={C.arklib} />
+        <Kpi label="modules w/ sorry" value={sorryModules} tint={C.bad} />
+        <Kpi label="blueprint" value={blueprint} tint={C.blueprint} />
+        <Kpi label="cross-lib imports" value={meta.summary.crossLibEdges} tint={C.ok} />
+      </div>
+    </header>
+  )
+}
+
+function Kpi({ label, value, tint }: { label: string; value: number; tint: string }) {
+  return (
+    <div className="flex flex-col justify-center gap-1">
+      <span className="kpi-num tabular" style={{ color: tint }}>
+        {value.toLocaleString()}
+      </span>
+      <span className="kpi-label">{label}</span>
+    </div>
+  )
+}
+
+function Logo() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden>
+      <circle cx="16" cy="16" r="14.5" stroke={C.vcvio} strokeOpacity="0.35" />
+      <circle cx="16" cy="16" r="3.4" fill={C.vcvio} />
+      <circle cx="16" cy="4.6" r="2.1" fill={C.arklib} />
+      <circle cx="26" cy="21.5" r="2.1" fill={C.blueprint} />
+      <circle cx="6" cy="21.5" r="2.1" fill={C.ok} />
+      <path d="M16 16 16 4.6M16 16 26 21.5M16 16 6 21.5" stroke={C.vcvio} strokeOpacity="0.5" />
+    </svg>
+  )
+}
+
+// --- lens switcher ---------------------------------------------------------
+
+export function LensSwitcher({
+  lens,
+  onChange,
+}: {
+  lens: Lens
+  onChange: (id: LensId) => void
+}) {
+  return (
+    <div className="seg" style={{ ['--lens' as string]: lens.accent }}>
+      {LENSES.map((l) => (
+        <button
+          key={l.id}
+          data-active={l.id === lens.id}
+          style={l.id === lens.id ? { ['--lens' as string]: l.accent } : undefined}
+          onClick={() => onChange(l.id)}
+          title={l.blurb}
+        >
+          {l.name}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// --- search ----------------------------------------------------------------
+
+export function SearchBox({
+  value,
+  onChange,
+  count,
+}: {
+  value: string
+  onChange: (v: string) => void
+  count: number | null
+}) {
+  return (
+    <div className="search panel flex items-center gap-2 px-3 py-2">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <circle cx="11" cy="11" r="7" stroke={C.dim} strokeWidth="2" />
+        <path d="M21 21l-4.3-4.3" stroke={C.dim} strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="search modules…"
+        spellCheck={false}
+      />
+      {value && (
+        <span className="eyebrow tabular shrink-0" style={{ color: C.dim }}>
+          {count ?? 0} hit{count === 1 ? '' : 's'}
+        </span>
+      )}
+    </div>
+  )
+}
+
+// --- legend ----------------------------------------------------------------
+
+const LEGENDS: Record<LensId, Array<{ c: string; t: string }>> = {
+  progress: [
+    { c: C.ok, t: 'clean' },
+    { c: C.bad, t: 'has sorry / admit' },
+  ],
+  navigate: [
+    { c: C.vcvio, t: 'VCVio' },
+    { c: C.arklib, t: 'ArkLib' },
+  ],
+  architecture: [
+    { c: C.vcvio, t: 'VCVio' },
+    { c: C.arklib, t: 'ArkLib' },
+    { c: C.blueprint, t: 'cross-lib import' },
+  ],
+  blueprint: [
+    { c: C.blueprint, t: 'blueprint-covered' },
+    { c: C.faint, t: 'not referenced' },
+  ],
+}
+
+export function Legend({ lens }: { lens: Lens }) {
+  return (
+    <div className="panel slidein flex flex-col gap-2 px-4 py-3">
+      <div className="eyebrow">{lens.name} lens</div>
+      <p className="max-w-[210px] text-[11px] leading-snug text-[var(--ink-dim)]">
+        {lens.blurb}
+      </p>
+      <div className="mt-1 flex flex-col gap-1.5">
+        {LEGENDS[lens.id].map((row) => (
+          <div key={row.t} className="flex items-center gap-2 text-[11px] text-[var(--ink-dim)]">
+            <span className="dot" style={{ color: row.c, background: row.c }} />
+            {row.t}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
