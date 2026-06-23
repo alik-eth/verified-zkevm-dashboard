@@ -165,57 +165,58 @@ export function Dashboard({ graph }: { graph: Graph }) {
           <HeaderBar meta={graph.meta} />
         </div>
 
-        {/* top-right — lens · search · help */}
-        <div className="panel reveal pointer-events-auto absolute right-3 top-3 flex items-center gap-3 px-2.5 py-2">
-          <LensSwitcher lens={lens} onChange={setLensId} />
-          <div className="w-[230px]">
-            <SearchBox
-              inputRef={searchRef}
-              value={search}
-              onChange={(v) => {
-                setSearch(v)
-                if (!v.trim()) setSearchCount(null)
-              }}
-              count={searchCount}
-            />
+        {/* top-right — unified control deck. Row 1 picks how to look (lens) and
+            search; row 2 sets the scope and opens the analysis drawers. The
+            scope now lives with the mode selector instead of floating left. */}
+        <div className="panel reveal pointer-events-auto absolute right-3 top-3 flex flex-col gap-2 px-2.5 py-2">
+          <div className="flex items-center gap-3">
+            <LensSwitcher lens={lens} onChange={setLensId} />
+            <div className="w-[220px]">
+              <SearchBox
+                inputRef={searchRef}
+                value={search}
+                onChange={(v) => {
+                  setSearch(v)
+                  if (!v.trim()) setSearchCount(null)
+                }}
+                count={searchCount}
+              />
+            </div>
+            <button
+              className="help-fab"
+              onClick={() => setHelpOpen(true)}
+              aria-label="How to navigate"
+              title="How to navigate (?)"
+            >
+              ?
+            </button>
           </div>
-          <button
-            className="help-fab"
-            onClick={() => setHelpOpen(true)}
-            aria-label="How to navigate"
-            title="How to navigate (?)"
-          >
-            ?
-          </button>
-        </div>
-
-        {/* scope control + drawer toggles — items-stretch keeps all three the
-            same height; the two toggles share one panel so they read as a pair */}
-        <div className="reveal pointer-events-auto absolute left-3 top-[88px] flex items-stretch gap-2">
-          <ScopeBar
-            granularity={granularity}
-            focusGroup={focusGroup}
-            focusCount={focusCount}
-            groupCount={agg.groups.length}
-            moduleCount={graph.meta.counts.modules}
-            onShowAll={showAllModules}
-            onOverview={resetScope}
-          />
-          <div className="panel flex items-stretch overflow-hidden">
-            <PillToggle active={tallyOpen} onClick={toggleTally}>
-              ✓ {Math.round(verif.overall.progress * 100)}% verified
-            </PillToggle>
-            <div className="w-px self-stretch bg-[var(--hairline)]" />
-            <PillToggle active={worklistOpen} onClick={toggleWorklist}>
-              Worklist
-            </PillToggle>
+          <div className="flex items-center gap-3 border-t border-[var(--hairline)] pt-2">
+            <ScopeBar
+              granularity={granularity}
+              focusGroup={focusGroup}
+              focusCount={focusCount}
+              groupCount={agg.groups.length}
+              moduleCount={graph.meta.counts.modules}
+              onShowAll={showAllModules}
+              onOverview={resetScope}
+            />
+            <div className="ml-auto flex items-stretch overflow-hidden rounded-lg border border-[var(--hairline)]">
+              <PillToggle active={tallyOpen} onClick={toggleTally}>
+                ✓ {Math.round(verif.overall.progress * 100)}% verified
+              </PillToggle>
+              <div className="w-px self-stretch bg-[var(--hairline)]" />
+              <PillToggle active={worklistOpen} onClick={toggleWorklist}>
+                Worklist
+              </PillToggle>
+            </div>
           </div>
         </div>
 
         {/* left drawer — worklist or tally (mutually exclusive). top+bottom
             give a definite height; items-stretch lets the open drawer fill it
             and scroll its body internally instead of growing off-screen. */}
-        <div className="absolute left-3 top-[140px] bottom-3 flex items-stretch">
+        <div className="absolute left-3 top-[120px] bottom-3 flex items-stretch">
           <WorklistDrawer
             graph={graph}
             readyIds={verif.readiness.readyIds}
@@ -234,7 +235,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
         {/* right column — detail panel (scrolls) above the legend + commit
             hashes. One flex column, so a tall panel and the legend can never
             overlap; the detail body owns the slack and scrolls within it. */}
-        <div className="absolute right-3 top-[88px] bottom-3 flex w-[330px] flex-col items-end gap-2">
+        <div className="absolute right-3 top-[120px] bottom-3 flex w-[330px] flex-col items-end gap-2">
           <div className="flex min-h-0 w-full flex-1 justify-end">
             <DetailPanel
               meta={graph.meta}
@@ -282,16 +283,18 @@ function ScopeBar({
   onOverview: () => void
 }) {
   const label = focusGroup
-    ? `${focusGroup} · ${focusCount} modules`
+    ? `${focusGroup} · ${focusCount}`
     : granularity === 'group'
       ? `Overview · ${groupCount} clusters`
       : `All modules · ${moduleCount}`
 
   return (
-    <div className="panel flex items-center gap-3 px-3 py-2">
-      <span className="eyebrow">scope</span>
-      <span className="text-[12px] text-[var(--ink)]">{label}</span>
-      <div className="ml-1 flex items-center gap-1">
+    <div className="flex min-w-0 items-center gap-2">
+      <span className="eyebrow shrink-0">scope</span>
+      <span className="truncate text-[12px] text-[var(--ink)]" title={label}>
+        {label}
+      </span>
+      <div className="flex shrink-0 items-center gap-1">
         {(focusGroup || granularity === 'module') && (
           <Pill onClick={onOverview} active={false}>
             ← overview
@@ -321,7 +324,7 @@ function PillToggle({
     <button
       onClick={onClick}
       aria-pressed={active}
-      className="flex items-center gap-2 px-3 text-[10px] uppercase tracking-[0.12em] transition"
+      className="flex items-center gap-2 px-3 py-1.5 text-[10px] uppercase tracking-[0.12em] transition"
       style={{
         color: active ? 'var(--bg)' : 'var(--ink-dim)',
         background: active ? 'var(--ink-dim)' : undefined,
