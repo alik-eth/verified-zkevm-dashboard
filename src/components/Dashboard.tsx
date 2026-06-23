@@ -14,18 +14,68 @@ import { WorklistDrawer } from './WorklistDrawer'
 import { VerificationPanel } from './VerificationPanel'
 import { HelpOverlay } from './HelpOverlay'
 
+// --- URL <-> view state ----------------------------------------------------
+// The whole view (lens, scope, selection, search, open drawer) lives in the
+// query string so any state is deep-linkable and shareable. Read once on mount,
+// written back with replaceState as the view changes.
+
+type Panel = 'tally' | 'worklist' | null
+
+interface UrlState {
+  lensId: LensId | null
+  granularity: Granularity | null
+  focusGroup: string | null
+  selectedId: string | null
+  search: string
+  panel: Panel
+}
+
+const LENS_IDS: LensId[] = ['progress', 'navigate', 'architecture', 'blueprint']
+
+function readUrlState(): UrlState {
+  if (typeof window === 'undefined') {
+    return {
+      lensId: null,
+      granularity: null,
+      focusGroup: null,
+      selectedId: null,
+      search: '',
+      panel: null,
+    }
+  }
+  const p = new URLSearchParams(window.location.search)
+  const lens = p.get('lens')
+  const g = p.get('g')
+  const panel = p.get('panel')
+  return {
+    lensId: LENS_IDS.find((x) => x === lens) ?? null,
+    granularity: (['group', 'module'] as const).find((x) => x === g) ?? null,
+    focusGroup: p.get('focus'),
+    selectedId: p.get('sel'),
+    search: p.get('q') ?? '',
+    panel: (['tally', 'worklist'] as const).find((x) => x === panel) ?? null,
+  }
+}
+
 export function Dashboard({ graph }: { graph: Graph }) {
   const agg = useMemo(() => aggregateGroups(graph), [graph])
   const verif = useMemo(() => computeVerification(graph), [graph])
 
-  const [lensId, setLensId] = useState<LensId>('navigate')
-  const [granularity, setGranularity] = useState<Granularity>('group')
-  const [focusGroup, setFocusGroup] = useState<string | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
+  const [urlInit] = useState(readUrlState)
+  const [lensId, setLensId] = useState<LensId>(urlInit.lensId ?? 'navigate')
+  const [granularity, setGranularity] = useState<Granularity>(
+    urlInit.granularity ?? (urlInit.focusGroup ? 'module' : 'group'),
+  )
+  const [focusGroup, setFocusGroup] = useState<string | null>(() =>
+    urlInit.focusGroup && graph.nodes.some((n) => n.group === urlInit.focusGroup)
+      ? urlInit.focusGroup
+      : null,
+  )
+  const [selectedId, setSelectedId] = useState<string | null>(urlInit.selectedId)
+  const [search, setSearch] = useState(urlInit.search)
   const [searchCount, setSearchCount] = useState<number | null>(null)
-  const [worklistOpen, setWorklistOpen] = useState(false)
-  const [tallyOpen, setTallyOpen] = useState(false)
+  const [worklistOpen, setWorklistOpen] = useState(urlInit.panel === 'worklist')
+  const [tallyOpen, setTallyOpen] = useState(urlInit.panel === 'tally')
   const [helpOpen, setHelpOpen] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
@@ -73,6 +123,23 @@ export function Dashboard({ graph }: { graph: Graph }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [helpOpen, search, selectedId, worklistOpen, tallyOpen, focusGroup, granularity])
 
+  // Mirror the view into the URL (replaceState — no history spam) so any state
+  // is deep-linkable and the Share button has something to copy. The default
+  // view (navigate / group / nothing) collapses back to a clean `/`.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const p = new URLSearchParams()
+    if (lensId !== 'navigate') p.set('lens', lensId)
+    if (granularity === 'module') p.set('g', 'module')
+    if (focusGroup) p.set('focus', focusGroup)
+    if (selectedId) p.set('sel', selectedId)
+    if (search.trim()) p.set('q', search.trim())
+    if (tallyOpen) p.set('panel', 'tally')
+    else if (worklistOpen) p.set('panel', 'worklist')
+    const qs = p.toString()
+    window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname)
+  }, [lensId, granularity, focusGroup, selectedId, search, tallyOpen, worklistOpen])
+
   // ELK layered (flow) is reserved for the Architecture *overview* (≤72 group
   // nodes) where the top-down stack is the point. Drilling into a cluster can
   // pull in 100s of modules — there we use fcose, which is far faster and
@@ -89,11 +156,6 @@ export function Dashboard({ graph }: { graph: Graph }) {
     const n = graph.nodes.find((x) => x.id === selectedId)
     return n ? { kind: 'module', node: n } : null
   }, [selectedId, granularity, agg, graph])
-
-  const focusCount = useMemo(
-    () => (focusGroup ? graph.nodes.filter((n) => n.group === focusGroup).length : 0),
-    [focusGroup, graph],
-  )
 
   function resetScope() {
     setGranularity('group')
@@ -165,13 +227,12 @@ export function Dashboard({ graph }: { graph: Graph }) {
           <HeaderBar meta={graph.meta} />
         </div>
 
-        {/* top-right — unified control deck. Row 1 picks how to look (lens) and
-            search; row 2 sets the scope and opens the analysis drawers. The
-            scope now lives with the mode selector instead of floating left. */}
-        <div className="panel reveal pointer-events-auto absolute right-3 top-3 flex flex-col gap-2 px-2.5 py-2">
-          <div className="flex items-center gap-3">
-            <LensSwitcher lens={lens} onChange={setLensId} />
-            <div className="w-[220px]">
+        {/* top-right — control deck as a vertical list: search, then the scope
+            granularity + analysis drawers, then the mode (lens) selector. */}
+        <div className="panel reveal pointer-events-auto absolute right-3 top-3 flex w-[336px] flex-col gap-2 px-2.5 py-2">
+          {/* row 1 — search + actions */}
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
               <SearchBox
                 inputRef={searchRef}
                 value={search}
@@ -182,6 +243,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
                 count={searchCount}
               />
             </div>
+            <ShareButton />
             <button
               className="help-fab"
               onClick={() => setHelpOpen(true)}
@@ -191,19 +253,17 @@ export function Dashboard({ graph }: { graph: Graph }) {
               ?
             </button>
           </div>
-          <div className="flex items-center gap-3 border-t border-[var(--hairline)] pt-2">
+          {/* row 2 — scope granularity + analysis drawers */}
+          <div className="flex items-center gap-2">
             <ScopeBar
               granularity={granularity}
               focusGroup={focusGroup}
-              focusCount={focusCount}
-              groupCount={agg.groups.length}
-              moduleCount={graph.meta.counts.modules}
               onShowAll={showAllModules}
               onOverview={resetScope}
             />
             <div className="ml-auto flex items-stretch overflow-hidden rounded-lg border border-[var(--hairline)]">
               <PillToggle active={tallyOpen} onClick={toggleTally}>
-                ✓ {Math.round(verif.overall.progress * 100)}% verified
+                ✓ {Math.round(verif.overall.progress * 100)}%
               </PillToggle>
               <div className="w-px self-stretch bg-[var(--hairline)]" />
               <PillToggle active={worklistOpen} onClick={toggleWorklist}>
@@ -211,6 +271,8 @@ export function Dashboard({ graph }: { graph: Graph }) {
               </PillToggle>
             </div>
           </div>
+          {/* row 3 — mode (lens) selector */}
+          <LensSwitcher lens={lens} onChange={setLensId} />
         </div>
 
         {/* left drawer — worklist or tally (mutually exclusive). top+bottom
@@ -235,7 +297,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
         {/* right column — detail panel (scrolls) above the legend + commit
             hashes. One flex column, so a tall panel and the legend can never
             overlap; the detail body owns the slack and scrolls within it. */}
-        <div className="absolute right-3 top-[120px] bottom-3 flex w-[330px] flex-col items-end gap-2">
+        <div className="absolute right-3 top-[160px] bottom-3 flex w-[330px] flex-col items-end gap-2">
           <div className="flex min-h-0 w-full flex-1 justify-end">
             <DetailPanel
               meta={graph.meta}
@@ -268,45 +330,27 @@ export function Dashboard({ graph }: { graph: Graph }) {
 function ScopeBar({
   granularity,
   focusGroup,
-  focusCount,
-  groupCount,
-  moduleCount,
   onShowAll,
   onOverview,
 }: {
   granularity: Granularity
   focusGroup: string | null
-  focusCount: number
-  groupCount: number
-  moduleCount: number
   onShowAll: () => void
   onOverview: () => void
 }) {
-  const label = focusGroup
-    ? `${focusGroup} · ${focusCount}`
-    : granularity === 'group'
-      ? `Overview · ${groupCount} clusters`
-      : `All modules · ${moduleCount}`
-
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <span className="eyebrow shrink-0">scope</span>
-      <span className="truncate text-[12px] text-[var(--ink)]" title={label}>
-        {label}
-      </span>
-      <div className="flex shrink-0 items-center gap-1">
-        {(focusGroup || granularity === 'module') && (
-          <Pill onClick={onOverview} active={false}>
-            ← overview
-          </Pill>
-        )}
-        <Pill onClick={onOverview} active={granularity === 'group'}>
-          clusters
+    <div className="flex items-center gap-1">
+      {focusGroup && (
+        <Pill onClick={onOverview} active={false}>
+          ← overview
         </Pill>
-        <Pill onClick={onShowAll} active={granularity === 'module' && !focusGroup}>
-          all
-        </Pill>
-      </div>
+      )}
+      <Pill onClick={onOverview} active={granularity === 'group'}>
+        clusters
+      </Pill>
+      <Pill onClick={onShowAll} active={granularity === 'module' && !focusGroup}>
+        all
+      </Pill>
     </div>
   )
 }
@@ -354,6 +398,44 @@ function Pill({
       }}
     >
       {children}
+    </button>
+  )
+}
+
+/** Copies the current URL — which encodes the whole view — to the clipboard. */
+function ShareButton() {
+  const [copied, setCopied] = useState(false)
+  return (
+    <button
+      className="help-fab"
+      aria-label="Copy a shareable link to this view"
+      title="Copy a link to this exact view"
+      onClick={() => {
+        if (typeof navigator === 'undefined' || !navigator.clipboard) return
+        navigator.clipboard.writeText(window.location.href).then(
+          () => {
+            setCopied(true)
+            window.setTimeout(() => setCopied(false), 1400)
+          },
+          () => undefined,
+        )
+      }}
+    >
+      {copied ? (
+        <span style={{ color: 'var(--ok)' }}>✓</span>
+      ) : (
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+          <circle cx="18" cy="5.5" r="2.6" stroke="currentColor" strokeWidth="2" />
+          <circle cx="6" cy="12" r="2.6" stroke="currentColor" strokeWidth="2" />
+          <circle cx="18" cy="18.5" r="2.6" stroke="currentColor" strokeWidth="2" />
+          <path
+            d="M8.3 10.8 15.7 7.2M8.3 13.2 15.7 16.8"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
+      )}
     </button>
   )
 }
