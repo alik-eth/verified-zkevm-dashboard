@@ -97,6 +97,51 @@ body {
   box-shadow: var(--shadow);
 }
 
+/* --- graph hover tooltip --------------------------------------------------- */
+.cy-tip {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 320px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--panel-2);
+  border: 1px solid var(--hairline-lit);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px) saturate(1.2);
+  white-space: nowrap;
+}
+.cy-tip-id {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cy-tip-meta {
+  font-family: var(--display);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cy-tip-ok {
+  color: var(--ink-dim);
+}
+.cy-tip-sorry {
+  color: #ff5d6c;
+}
+.cy-tip-sep {
+  color: var(--ink-faint);
+  opacity: 0.6;
+}
+
 /* --- typography helpers ---------------------------------------------------- */
 .tk {
   font-family: var(--display);

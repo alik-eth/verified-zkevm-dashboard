@@ -152,6 +152,12 @@ export function Legend({ lens }: { lens: Lens }) {
           </div>
         ))}
       </div>
+      {lens.id === 'progress' && (
+        <p className="mt-1 max-w-[210px] text-[10px] leading-snug text-[var(--ink-faint)]">
+          Sorry nodes also render as a ◆ diamond — a colorblind-safe cue
+          alongside the colour.
+        </p>
+      )}
     </div>
   )
 }

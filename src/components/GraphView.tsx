@@ -26,6 +26,14 @@ interface Props {
   onSearchCount: (n: number) => void
 }
 
+interface Tip {
+  id: string
+  status: string
+  decls: number
+  x: number
+  y: number
+}
+
 export function GraphView(props: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const cyRef = useRef<Core | null>(null)
@@ -33,6 +41,7 @@ export function GraphView(props: Props) {
   const cbRef = useRef(props.onPick)
   cbRef.current = props.onPick
   const [busy, setBusy] = useState(true)
+  const [tip, setTip] = useState<Tip | null>(null)
 
   // one-time init (client only)
   useEffect(() => {
@@ -66,6 +75,22 @@ export function GraphView(props: Props) {
       cy.on('tap', (e) => {
         if (e.target === cy) cbRef.current(null, 'module')
       })
+      // lightweight hover tooltip — node identity without a click
+      cy.on('mouseover', 'node', (e) => {
+        const n = e.target
+        const pos = e.renderedPosition ?? n.renderedPosition()
+        const status = n.data('status')
+        const decls = n.data('decls')
+        setTip({
+          id: n.id(),
+          status: typeof status === 'string' ? status : '—',
+          decls: typeof decls === 'number' ? decls : 0,
+          x: pos.x,
+          y: pos.y,
+        })
+      })
+      cy.on('mouseout', 'node', () => setTip(null))
+      cy.on('pan zoom', () => setTip(null))
       // first render handled by the rebuild effect below
       setReady((v) => v + 1)
     })()
@@ -84,6 +109,7 @@ export function GraphView(props: Props) {
     const cy = cyRef.current
     if (!cy) return
     setBusy(true)
+    setTip(null) // drop any hover tooltip whose node is about to be removed
     cy.elements().remove()
     cy.add(
       buildElements({
@@ -131,6 +157,25 @@ export function GraphView(props: Props) {
   return (
     <div className="absolute inset-0">
       <div ref={boxRef} className="h-full w-full" />
+      {tip && !busy && (
+        <div
+          className="cy-tip"
+          style={{
+            left: tip.x,
+            top: tip.y,
+            transform: 'translate(14px, -50%)',
+          }}
+        >
+          <span className="cy-tip-id">{tip.id}</span>
+          <span className="cy-tip-meta">
+            <span className={tip.status === 'sorry' ? 'cy-tip-sorry' : 'cy-tip-ok'}>
+              {tip.status}
+            </span>
+            <span className="cy-tip-sep">·</span>
+            {tip.decls} decl{tip.decls === 1 ? '' : 's'}
+          </span>
+        </div>
+      )}
       {busy && (
         <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
           <div className="eyebrow flex items-center gap-2 text-[var(--ink-dim)]">

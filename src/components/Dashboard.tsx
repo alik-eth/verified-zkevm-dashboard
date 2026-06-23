@@ -9,6 +9,7 @@ import type { Granularity, LayoutKind } from '#/lib/cy'
 import { GraphView } from './GraphView'
 import { HeaderBar, LensSwitcher, Legend, SearchBox } from './Hud'
 import { DetailPanel, type Selection } from './DetailPanel'
+import { WorklistDrawer } from './WorklistDrawer'
 
 export function Dashboard({ graph }: { graph: Graph }) {
   const agg = useMemo(() => aggregateGroups(graph), [graph])
@@ -19,6 +20,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [searchCount, setSearchCount] = useState<number | null>(null)
+  const [worklistOpen, setWorklistOpen] = useState(false)
 
   const lens = lensById(lensId)
 
@@ -59,6 +61,16 @@ export function Dashboard({ graph }: { graph: Graph }) {
     setFocusGroup(null)
     setSelectedId(null)
     setSearch('')
+  }
+  function handleWorklistSelect(moduleId: string) {
+    const node = graph.nodes.find((n) => n.id === moduleId)
+    if (!node) return
+    setGranularity('module')
+    setFocusGroup(node.group)
+    setSelectedId(moduleId)
+    setSearch('')
+    setSearchCount(null)
+    setWorklistOpen(false)
   }
 
   return (
@@ -102,7 +114,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
         </div>
 
         {/* scope control */}
-        <div className="reveal pointer-events-auto absolute left-3 top-[88px]">
+        <div className="reveal pointer-events-auto absolute left-3 top-[88px] flex items-center gap-2">
           <ScopeBar
             granularity={granularity}
             focusGroup={focusGroup}
@@ -111,6 +123,20 @@ export function Dashboard({ graph }: { graph: Graph }) {
             moduleCount={graph.meta.counts.modules}
             onShowAll={showAllModules}
             onOverview={resetScope}
+          />
+          <WorklistToggle
+            active={worklistOpen}
+            onClick={() => setWorklistOpen((v) => !v)}
+          />
+        </div>
+
+        {/* worklist drawer */}
+        <div className="absolute left-3 top-[140px] bottom-3 flex max-h-[calc(100%-152px)] items-start">
+          <WorklistDrawer
+            graph={graph}
+            open={worklistOpen}
+            onSelect={handleWorklistSelect}
+            onClose={() => setWorklistOpen(false)}
           />
         </div>
 
@@ -184,6 +210,37 @@ function ScopeBar({
         </Pill>
       </div>
     </div>
+  )
+}
+
+function WorklistToggle({
+  active,
+  onClick,
+}: {
+  active: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={active}
+      title="Toggle worklist of modules needing attention"
+      className="panel flex items-center gap-2 px-3 py-2 text-[10px] uppercase tracking-[0.12em] transition"
+      style={{
+        color: active ? 'var(--bg)' : 'var(--ink-dim)',
+        background: active ? 'var(--ink-dim)' : undefined,
+      }}
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
+        <path
+          d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      </svg>
+      Worklist
+    </button>
   )
 }
 

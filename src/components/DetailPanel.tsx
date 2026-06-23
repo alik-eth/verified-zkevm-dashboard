@@ -100,7 +100,11 @@ function ModuleDetail({
         <Row k="declarations" v={n.declCount} />
         <Row
           k="status"
-          v={n.status === 'sorry' ? `${n.sorryCount} sorry/admit` : 'clean'}
+          v={
+            n.status === 'sorry'
+              ? `${n.sorryCount} sorry/admit`
+              : 'no textual sorry (heuristic)'
+          }
           tint={n.status === 'sorry' ? C.bad : C.ok}
         />
         <Row

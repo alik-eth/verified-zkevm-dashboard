@@ -95,7 +95,11 @@ export function stylesheet(): StylesheetJson {
       width: 1.6,
     }),
     nodeStyle('node.dim', { opacity: 0.07, 'underlay-opacity': 0, 'text-opacity': 0 }),
+    // softer dim for a zero-match search, so the canvas never looks blank
+    nodeStyle('node.dim-soft', { opacity: 0.3, 'underlay-opacity': 0 }),
     edgeStyle('edge.dim', { 'line-opacity': 0.02 }),
+    // colourblind-safe cue: sorry nodes also get a distinct shape + thicker border
+    nodeStyle('node.flag-sorry', { shape: 'diamond', 'border-width': 2.2 }),
     nodeStyle('node.hi', {
       'border-width': 2.4,
       'border-color': '#ffffff',
@@ -152,6 +156,8 @@ export function buildElements(b: ElementBuild): ElementDefinition[] {
           font: 11,
           color: C.dim,
           emph: 1,
+          status: g.status,
+          decls: g.declCount,
           // searching a module name highlights the cluster that contains it
           search: `${g.id} ${g.members.join(' ')}`.toLowerCase(),
         },
@@ -189,7 +195,10 @@ export function buildElements(b: ElementBuild): ElementDefinition[] {
         font: 10,
         color: C.dim,
         emph: 1,
-        search: n.id.toLowerCase(),
+        status: n.status,
+        decls: n.declCount,
+        // searching a theorem/def name finds the module that declares it
+        search: [n.id, ...n.declNames].join(' ').toLowerCase(),
       },
     })
   }
@@ -218,12 +227,15 @@ export function decorate(
       ? agg.groups.map((g) => [g.id, g])
       : graph.nodes.map((n) => [n.id, n]),
   )
+  const isProgress = lens.id === 'progress'
   cy.batch(() => {
     cy.nodes().forEach((node) => {
       const d = byId.get(node.id()) as Parameters<Lens['color']>[0] | undefined
       if (!d) return
       node.data('color', lens.color(d))
       node.data('emph', lens.emphasis(d))
+      // colourblind-safe shape cue, only meaningful under the Progress lens
+      node.toggleClass('flag-sorry', isProgress && node.data('status') === 'sorry')
     })
   })
 }
@@ -231,7 +243,7 @@ export function decorate(
 // --- highlight (selection + search) ---------------------------------------
 
 export function clearHighlight(cy: Core) {
-  cy.elements().removeClass('dim hi sel')
+  cy.elements().removeClass('dim dim-soft hi sel')
 }
 
 export function highlightNeighborhood(cy: Core, id: string) {
@@ -239,6 +251,7 @@ export function highlightNeighborhood(cy: Core, id: string) {
   if (node.empty()) return
   const hood = node.closedNeighborhood()
   cy.batch(() => {
+    cy.nodes().removeClass('dim-soft')
     cy.elements().addClass('dim')
     hood.removeClass('dim').addClass('hi')
     node.removeClass('hi').addClass('sel')
@@ -255,7 +268,16 @@ export function highlightSearch(cy: Core, term: string): number {
     const hay = (n.data('search') as string | undefined) ?? n.id().toLowerCase()
     return hay.includes(t)
   })
+  if (matches.length === 0) {
+    // a no-match search softly dims rather than blanking the canvas
+    cy.batch(() => {
+      cy.elements().removeClass('dim hi sel')
+      cy.nodes().addClass('dim-soft')
+    })
+    return 0
+  }
   cy.batch(() => {
+    cy.nodes().removeClass('dim-soft')
     cy.elements().addClass('dim')
     matches.removeClass('dim').addClass('hi')
     matches.connectedEdges().removeClass('dim')
