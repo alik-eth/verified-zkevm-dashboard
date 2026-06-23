@@ -45,7 +45,7 @@ export function WorklistDrawer({
   if (!open) return null
 
   return (
-    <aside className="panel slidein pointer-events-auto flex w-[340px] flex-col overflow-hidden">
+    <aside className="panel slidein pointer-events-auto flex min-h-0 w-[340px] flex-col overflow-hidden">
       <div className="flex items-start justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3">
         <div className="min-w-0">
           <div className="eyebrow" style={{ color: C.bad }}>
@@ -95,7 +95,7 @@ export function WorklistDrawer({
         </div>
       </div>
 
-      <div className="scroll flex max-h-[calc(100vh-260px)] flex-1 flex-col overflow-y-auto py-1">
+      <div className="scroll flex min-h-0 flex-1 flex-col overflow-y-auto py-1">
         {rows.length === 0 ? (
           <div className="px-4 py-6 text-center text-[11px] text-[var(--ink-faint)]">
             nothing matches this filter

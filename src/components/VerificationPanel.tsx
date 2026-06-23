@@ -21,7 +21,7 @@ export function VerificationPanel({
   const pct = Math.round(o.progress * 100)
 
   return (
-    <aside className="panel slidein pointer-events-auto flex w-[340px] flex-col overflow-hidden">
+    <aside className="panel slidein pointer-events-auto flex min-h-0 w-[340px] flex-col overflow-hidden">
       <header className="flex items-start justify-between border-b border-[var(--hairline)] px-4 py-3">
         <div>
           <div className="eyebrow">Verification tally</div>
@@ -38,7 +38,7 @@ export function VerificationPanel({
         </button>
       </header>
 
-      <div className="scroll flex flex-col gap-5 overflow-y-auto px-4 py-4">
+      <div className="scroll flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4">
         {/* headline progress */}
         <div>
           <div className="flex items-baseline gap-2">

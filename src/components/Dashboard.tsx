@@ -189,8 +189,9 @@ export function Dashboard({ graph }: { graph: Graph }) {
           </button>
         </div>
 
-        {/* scope control */}
-        <div className="reveal pointer-events-auto absolute left-3 top-[88px] flex items-center gap-2">
+        {/* scope control + drawer toggles — items-stretch keeps all three the
+            same height; the two toggles share one panel so they read as a pair */}
+        <div className="reveal pointer-events-auto absolute left-3 top-[88px] flex items-stretch gap-2">
           <ScopeBar
             granularity={granularity}
             focusGroup={focusGroup}
@@ -200,16 +201,21 @@ export function Dashboard({ graph }: { graph: Graph }) {
             onShowAll={showAllModules}
             onOverview={resetScope}
           />
-          <PillToggle active={tallyOpen} onClick={toggleTally}>
-            ✓ {Math.round(verif.overall.progress * 100)}% verified
-          </PillToggle>
-          <PillToggle active={worklistOpen} onClick={toggleWorklist}>
-            Worklist
-          </PillToggle>
+          <div className="panel flex items-stretch overflow-hidden">
+            <PillToggle active={tallyOpen} onClick={toggleTally}>
+              ✓ {Math.round(verif.overall.progress * 100)}% verified
+            </PillToggle>
+            <div className="w-px self-stretch bg-[var(--hairline)]" />
+            <PillToggle active={worklistOpen} onClick={toggleWorklist}>
+              Worklist
+            </PillToggle>
+          </div>
         </div>
 
-        {/* left drawer — worklist or tally (mutually exclusive) */}
-        <div className="absolute left-3 top-[140px] bottom-3 flex max-h-[calc(100%-152px)] items-start">
+        {/* left drawer — worklist or tally (mutually exclusive). top+bottom
+            give a definite height; items-stretch lets the open drawer fill it
+            and scroll its body internally instead of growing off-screen. */}
+        <div className="absolute left-3 top-[140px] bottom-3 flex items-stretch">
           <WorklistDrawer
             graph={graph}
             open={worklistOpen}
@@ -314,7 +320,7 @@ function PillToggle({
     <button
       onClick={onClick}
       aria-pressed={active}
-      className="panel flex items-center gap-2 px-3 py-2 text-[10px] uppercase tracking-[0.12em] transition"
+      className="flex items-center gap-2 px-3 text-[10px] uppercase tracking-[0.12em] transition"
       style={{
         color: active ? 'var(--bg)' : 'var(--ink-dim)',
         background: active ? 'var(--ink-dim)' : undefined,
