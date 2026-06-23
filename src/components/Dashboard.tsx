@@ -223,18 +223,18 @@ export function Dashboard({ graph }: { graph: Graph }) {
           />
         </div>
 
-        {/* bottom-left legend */}
-        <div className="pointer-events-auto absolute bottom-3 left-3">
-          <Legend lens={lens} />
-        </div>
-
-        {/* footer meta */}
-        <div className="pointer-events-none absolute bottom-3 right-3 text-right">
-          <div className="eyebrow leading-relaxed">
-            phase {graph.meta.phase} · {graph.meta.counts.imports.toLocaleString()} edges
-            <br />
-            VCVio @{graph.meta.repos.VCVio.pin?.slice(0, 7)} · ArkLib @
-            {graph.meta.repos.ArkLib.pin?.slice(0, 7)}
+        {/* bottom-right: legend stacked above the commit hashes */}
+        <div className="absolute bottom-3 right-3 flex flex-col items-end gap-2">
+          <div className="pointer-events-auto">
+            <Legend lens={lens} />
+          </div>
+          <div className="pointer-events-none text-right">
+            <div className="eyebrow leading-relaxed">
+              phase {graph.meta.phase} · {graph.meta.counts.imports.toLocaleString()} edges
+              <br />
+              VCVio @{graph.meta.repos.VCVio.pin?.slice(0, 7)} · ArkLib @
+              {graph.meta.repos.ArkLib.pin?.slice(0, 7)}
+            </div>
           </div>
         </div>
       </div>
