@@ -100,6 +100,12 @@ export function stylesheet(): StylesheetJson {
       'transition-property': 'opacity, background-color, border-color, width, height',
       'transition-duration': 280,
     }),
+    // neighbour "halo" in a drilled view: faint context, no label, no glow
+    nodeStyle('node.halo', {
+      'text-opacity': 0,
+      'underlay-opacity': 0,
+      'border-opacity': 0.25,
+    }),
     nodeStyle('node.group', {
       shape: 'round-hexagon',
       'border-width': 1.6,
@@ -212,25 +218,29 @@ export function buildElements(b: ElementBuild): ElementDefinition[] {
     return els
   }
 
-  // module granularity — optionally focused on one group + neighbours
+  // module granularity — optionally focused on one group + its (true 1-hop)
+  // neighbours. Members are the focus; neighbours are a faint context "halo".
   let keep: Set<string> | null = null
+  let members: Set<string> | null = null
   if (b.focusGroup) {
-    keep = new Set(
+    members = new Set(
       b.graph.nodes.filter((n) => n.group === b.focusGroup).map((n) => n.id),
     )
+    keep = new Set(members)
     for (const e of b.graph.edges) {
-      if (keep.has(e.source)) keep.add(e.target)
-      if (keep.has(e.target)) keep.add(e.source)
+      if (members.has(e.source)) keep.add(e.target)
+      if (members.has(e.target)) keep.add(e.source)
     }
   }
 
   for (const n of b.graph.nodes) {
     if (keep && !keep.has(n.id)) continue
+    const halo = members ? !members.has(n.id) : false
     els.push({
       data: {
         id: n.id,
         label: n.label,
-        size: moduleSize(n.declCount, n.inDegree + n.outDegree),
+        size: halo ? 10 : moduleSize(n.declCount, n.inDegree + n.outDegree),
         font: 10,
         color: C.dim,
         emph: 1,
@@ -246,6 +256,7 @@ export function buildElements(b: ElementBuild): ElementDefinition[] {
         // searching a theorem/def name finds the module that declares it
         search: [n.id, ...n.declNames].join(' ').toLowerCase(),
       },
+      classes: halo ? 'halo' : '',
     })
   }
   const present = new Set(els.map((e) => (e.data as { id: string }).id))
@@ -279,7 +290,9 @@ export function decorate(
       const d = byId.get(node.id()) as Parameters<Lens['color']>[0] | undefined
       if (!d) return
       node.data('color', lens.color(d))
-      node.data('emph', lens.emphasis(d))
+      // neighbour-halo nodes stay faint so the drilled cluster is the focus
+      const e = lens.emphasis(d)
+      node.data('emph', node.hasClass('halo') ? e * 0.4 : e)
       // colourblind-safe shape cue, only meaningful under the Progress lens
       node.toggleClass('flag-sorry', isProgress && node.data('status') === 'sorry')
     })
