@@ -37,6 +37,8 @@ export interface VerificationReport {
   layering: {
     /** ArkLib → VCVio import edges — the expected, healthy direction */
     arkToVcvio: number
+    /** distinct ArkLib modules that import VCVio directly (the bridge layer) */
+    arkDirect: number
     /** VCVio → ArkLib import edges — a layering violation; must be 0 */
     violations: number
     /** ArkLib modules whose closure reaches the VCVio crypto foundation */
@@ -115,12 +117,15 @@ export function computeVerification(g: Graph): VerificationReport {
   // Layering: ArkLib should rest on VCVio, never the reverse.
   let arkToVcvio = 0
   let violations = 0
+  const arkDirectSet = new Set<string>()
   for (const e of g.edges) {
     const s = node.get(e.source)
     const t = node.get(e.target)
     if (!s || !t || s.library === t.library) continue
-    if (s.library === 'ArkLib' && t.library === 'VCVio') arkToVcvio++
-    else if (s.library === 'VCVio' && t.library === 'ArkLib') violations++
+    if (s.library === 'ArkLib' && t.library === 'VCVio') {
+      arkToVcvio++
+      arkDirectSet.add(e.source)
+    } else if (s.library === 'VCVio' && t.library === 'ArkLib') violations++
   }
   const reachesVcvio = reverseReach(
     importers,
@@ -141,7 +146,7 @@ export function computeVerification(g: Graph): VerificationReport {
       covered: g.nodes.filter((n) => n.blueprint).length,
       total: g.nodes.length,
     },
-    layering: { arkToVcvio, violations, arkOnVcvio, arkTotal },
+    layering: { arkToVcvio, arkDirect: arkDirectSet.size, violations, arkOnVcvio, arkTotal },
     impact,
   }
 }

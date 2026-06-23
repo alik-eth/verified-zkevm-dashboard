@@ -73,21 +73,27 @@ export function VerificationPanel({
 
         <Section title="Layering health">
           <Check
-            ok
-            label={`ArkLib → VCVio · ${report.layering.arkToVcvio} imports`}
-          />
-          <Check
             ok={report.layering.violations === 0}
-            label={`No VCVio → ArkLib · ${report.layering.violations} violation${
-              report.layering.violations === 1 ? '' : 's'
-            }`}
+            label={
+              report.layering.violations === 0
+                ? 'Direction OK — VCVio never imports ArkLib'
+                : `${report.layering.violations} reverse violation(s)`
+            }
           />
-          <div className="kv border-0 pt-1">
-            <span className="k">ArkLib on VCVio foundation</span>
+          <div className="kv border-0 pt-1.5">
+            <span className="k">ArkLib bridges to VCVio</span>
+            <span className="v tabular">{report.layering.arkDirect} modules</span>
+          </div>
+          <div className="kv border-0">
+            <span className="k">…rest on it (transitive)</span>
             <span className="v tabular">
               {report.layering.arkOnVcvio} / {report.layering.arkTotal}
             </span>
           </div>
+          <p className="mt-1 text-[10px] leading-snug text-[var(--ink-faint)]">
+            ArkLib leans on VCVio through a small bridge (its OracleReduction
+            layer); most of ArkLib is standalone math.
+          </p>
         </Section>
 
         <Section title="Blueprint coverage">
