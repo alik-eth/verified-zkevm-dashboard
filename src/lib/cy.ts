@@ -89,10 +89,17 @@ export function stylesheet(): StylesheetJson {
       'transition-property': 'line-color, line-opacity, width',
       'transition-duration': 280,
     }),
+    // Cross-library imports: dashed + arrowed so they read as boundary-crossing
+    // (distinct from solid blueprint nodes) and show the depends-on direction.
     edgeStyle('edge.cross', {
       'line-color': C.blueprint,
-      'line-opacity': 0.45,
+      'line-opacity': 0.55,
       width: 1.6,
+      'line-style': 'dashed',
+      'line-dash-pattern': [5, 4],
+      'target-arrow-shape': 'triangle',
+      'target-arrow-color': C.blueprint,
+      'arrow-scale': 0.6,
     }),
     nodeStyle('node.dim', { opacity: 0.07, 'underlay-opacity': 0, 'text-opacity': 0 }),
     // softer dim for a zero-match search, so the canvas never looks blank

@@ -170,6 +170,11 @@ export function Legend({ lens }: { lens: Lens }) {
           alongside the colour.
         </p>
       )}
+      {lens.id === 'architecture' && (
+        <p className="mt-1 max-w-[210px] text-[10px] leading-snug text-[var(--ink-faint)]">
+          Cross-lib imports are dashed; the arrow points to the dependency.
+        </p>
+      )}
     </div>
   )
 }
