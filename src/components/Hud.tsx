@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import type { GMeta } from '#/lib/graph'
 import { C, LENSES, type Lens, type LensId } from '#/lib/graph'
 
@@ -89,10 +90,12 @@ export function SearchBox({
   value,
   onChange,
   count,
+  inputRef,
 }: {
   value: string
   onChange: (v: string) => void
   count: number | null
+  inputRef?: RefObject<HTMLInputElement | null>
 }) {
   return (
     <div className="search panel flex items-center gap-2 px-3 py-2">
@@ -101,15 +104,24 @@ export function SearchBox({
         <path d="M21 21l-4.3-4.3" stroke={C.dim} strokeWidth="2" strokeLinecap="round" />
       </svg>
       <input
+        ref={inputRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="search modules…"
+        placeholder="search modules / decls…"
         spellCheck={false}
+        aria-label="Search modules and declarations"
       />
-      {value && (
+      {value ? (
         <span className="eyebrow tabular shrink-0" style={{ color: C.dim }}>
           {count ?? 0} hit{count === 1 ? '' : 's'}
         </span>
+      ) : (
+        <kbd
+          className="shrink-0 rounded border border-[var(--hairline)] px-1.5 py-0.5 text-[10px] text-[var(--ink-faint)]"
+          aria-hidden
+        >
+          /
+        </kbd>
       )}
     </div>
   )

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   aggregateGroups,
   lensById,
@@ -21,8 +21,36 @@ export function Dashboard({ graph }: { graph: Graph }) {
   const [search, setSearch] = useState('')
   const [searchCount, setSearchCount] = useState<number | null>(null)
   const [worklistOpen, setWorklistOpen] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
 
   const lens = lensById(lensId)
+
+  // Keyboard layer: `/` focuses search; Escape progressively clears
+  // (search → selection → worklist) — standard dev-tool affordances.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const el = e.target
+      const typing =
+        el instanceof HTMLElement &&
+        (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        searchRef.current?.focus()
+      } else if (e.key === 'Escape') {
+        if (search) {
+          setSearch('')
+          setSearchCount(null)
+          searchRef.current?.blur()
+        } else if (selectedId) {
+          setSelectedId(null)
+        } else if (worklistOpen) {
+          setWorklistOpen(false)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [search, selectedId, worklistOpen])
 
   const layoutKind: LayoutKind =
     lensId === 'architecture' || (granularity === 'module' && !!focusGroup)
@@ -102,6 +130,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
             <LensSwitcher lens={lens} onChange={setLensId} />
             <div className="w-[230px]">
               <SearchBox
+                inputRef={searchRef}
                 value={search}
                 onChange={(v) => {
                   setSearch(v)
