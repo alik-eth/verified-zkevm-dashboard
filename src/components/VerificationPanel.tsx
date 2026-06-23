@@ -146,6 +146,24 @@ export function VerificationPanel({
               Every VCVio module ArkLib rests on is fully proven.
             </p>
           )}
+          {f.bridge.umbrellaModules.length > 0 && (
+            <div className="mt-3 border-t border-[var(--hairline)] pt-2.5">
+              <div className="eyebrow mb-1" style={{ color: TAINT }}>
+                bridge hygiene
+              </div>
+              <p className="mb-1.5 text-[10px] leading-snug text-[var(--ink-faint)]">
+                {f.bridge.umbrellaModules.length} of {f.bridge.edges} ArkLib→VCVio
+                imports pull in the whole library (<code>import VCVio</code>),
+                inheriting every crypto sorry. Tightening to the modules actually
+                used would shed taint they may not need. Tap to inspect.
+              </p>
+              <div className="flex flex-col">
+                {f.bridge.umbrellaModules.map((id) => (
+                  <UmbrellaRow key={id} id={id} onSelect={onSelect} />
+                ))}
+              </div>
+            </div>
+          )}
         </Section>
 
         <Section title="Blueprint coverage">
@@ -319,6 +337,25 @@ function CrackRow({
       >
         {crack.arkDependents} ark
       </span>
+    </button>
+  )
+}
+
+function UmbrellaRow({ id, onSelect }: { id: string; onSelect: (moduleId: string) => void }) {
+  const leaf = id.split('.').slice(-2).join('.')
+  return (
+    <button
+      onClick={() => onSelect(id)}
+      title={`${id} — imports the whole VCVio`}
+      className="flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition hover:bg-[rgba(125,148,188,0.08)]"
+    >
+      <span
+        className="shrink-0 rounded px-1.5 py-0.5 text-[9px] uppercase tracking-[0.08em]"
+        style={{ background: 'rgba(245,196,81,0.16)', color: TAINT }}
+      >
+        import VCVio
+      </span>
+      <span className="min-w-0 truncate text-[11px] text-[var(--ink-dim)]">{leaf}</span>
     </button>
   )
 }

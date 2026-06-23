@@ -93,6 +93,19 @@ export interface VerificationReport {
     /** ArkLib modules inheriting at least one upstream VCVio sorry */
     arkOnSorry: number
     arkTotal: number
+    /**
+     * Bridge hygiene: how ArkLib reaches VCVio. Importing the whole-library
+     * root (`import VCVio`) pulls in every VCVio module — including the
+     * unproven crypto — so those edges inherit all of VCVio's taint regardless
+     * of what the module actually uses. Fine-grained imports of specific
+     * modules don't.
+     */
+    bridge: {
+      /** total ArkLib → VCVio import edges */
+      edges: number
+      /** ArkLib modules that import the whole VCVio umbrella (`import VCVio`) */
+      umbrellaModules: string[]
+    }
   }
   /**
    * Topological work order of the sorry frontier. A sorry is "ready" when its
@@ -348,10 +361,14 @@ export function computeVerification(g: Graph): VerificationReport {
     .sort((x, y) => y.sorryCount - x.sorryCount || x.clean / x.total - y.clean / y.total)
     .slice(0, 7)
 
-  // Layering: ArkLib should rest on VCVio, never the reverse.
+  // Layering: ArkLib should rest on VCVio, never the reverse. Also track which
+  // ArkLib modules reach VCVio via the whole-library umbrella (`import VCVio`,
+  // i.e. an edge to the VCVio root module whose id equals its library name) —
+  // those inherit all of VCVio's taint, not just what they use.
   let arkToVcvio = 0
   let violations = 0
   const arkDirectSet = new Set<string>()
+  const umbrellaSet = new Set<string>()
   for (const e of g.edges) {
     const s = node.get(e.source)
     const t = node.get(e.target)
@@ -359,6 +376,7 @@ export function computeVerification(g: Graph): VerificationReport {
     if (s.library === 'ArkLib' && t.library === 'VCVio') {
       arkToVcvio++
       arkDirectSet.add(e.source)
+      if (t.id === t.library) umbrellaSet.add(e.source)
     } else if (s.library === 'VCVio' && t.library === 'ArkLib') violations++
   }
   const reachesVcvio = reachable(
@@ -418,6 +436,10 @@ export function computeVerification(g: Graph): VerificationReport {
       cracks,
       arkOnSorry,
       arkTotal,
+      bridge: {
+        edges: arkToVcvio,
+        umbrellaModules: [...umbrellaSet].sort((a, b) => a.localeCompare(b)),
+      },
     },
     readiness: { ready: readyCount, blocked: sorryIds.length - readyCount },
     forecast: {
