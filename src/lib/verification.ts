@@ -34,6 +34,7 @@ export interface VerificationReport {
   overall: Tally & { progress: number }
   byLib: Record<Library, Tally>
   blueprint: { covered: number; total: number }
+  docs: { documented: number; total: number }
   layering: {
     /** ArkLib → VCVio import edges — the expected, healthy direction */
     arkToVcvio: number
@@ -144,6 +145,10 @@ export function computeVerification(g: Graph): VerificationReport {
     byLib,
     blueprint: {
       covered: g.nodes.filter((n) => n.blueprint).length,
+      total: g.nodes.length,
+    },
+    docs: {
+      documented: g.nodes.filter((n) => n.desc).length,
       total: g.nodes.length,
     },
     layering: { arkToVcvio, arkDirect: arkDirectSet.size, violations, arkOnVcvio, arkTotal },

@@ -123,6 +123,18 @@ function ModuleDetail({
     <>
       <PanelHead tint={tint} eyebrow={n.library} title={n.id} onClose={onClose} />
       <div className="scroll flex-1 overflow-y-auto px-4 py-2">
+        {n.desc ? (
+          <p className="mb-1 border-b border-[var(--hairline)] pb-2 text-[11.5px] leading-snug text-[var(--ink-dim)]">
+            {n.desc}
+          </p>
+        ) : (
+          <p
+            className="mb-1 border-b border-[var(--hairline)] pb-2 text-[11px]"
+            style={{ color: C.bad }}
+          >
+            ⚠ no module docstring
+          </p>
+        )}
         <Row k="group" v={n.group} />
         <Row k="declarations" v={n.declCount} />
         <Row
@@ -134,31 +146,39 @@ function ModuleDetail({
           }
           tint={n.status === 'sorry' ? C.bad : C.ok}
         />
-        {n.sorryLines.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 py-1.5">
-            {n.sorryLines.map((line) => (
-              <span
-                key={line}
-                className="flex items-center gap-1 rounded border border-[var(--hairline)] px-1.5 py-0.5 text-[10.5px]"
+        {n.sorries.length > 0 && (
+          <div className="flex flex-col py-1">
+            {n.sorries.map((s) => (
+              <div
+                key={s.line}
+                className="flex items-center gap-2 border-b border-[var(--hairline)] py-1 text-[11px]"
               >
-                <span style={{ color: C.bad }}>L{line}</span>
+                <span className="shrink-0" style={{ color: C.bad }}>
+                  ◆
+                </span>
+                <code
+                  className="min-w-0 truncate text-[var(--ink-dim)]"
+                  title={`${s.name} — line ${s.line}`}
+                >
+                  {s.name}
+                </code>
                 <a
-                  href={githubLink(meta, n, line) ?? undefined}
+                  href={githubLink(meta, n, s.line) ?? undefined}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[var(--ink-faint)] hover:text-[var(--vcvio)]"
-                  title={`sorry at line ${line} on GitHub`}
+                  className="ml-auto shrink-0 text-[var(--ink-faint)] hover:text-[var(--vcvio)]"
+                  title={`sorry in ${s.name} on GitHub`}
                 >
                   gh
                 </a>
                 <a
-                  href={vscodeLink(meta, n.path, line)}
-                  className="text-[var(--ink-faint)] hover:text-[var(--vcvio)]"
-                  title={`sorry at line ${line} in VS Code`}
+                  href={vscodeLink(meta, n.path, s.line)}
+                  className="shrink-0 text-[var(--ink-faint)] hover:text-[var(--vcvio)]"
+                  title={`sorry in ${s.name} in VS Code`}
                 >
                   vs
                 </a>
-              </span>
+              </div>
             ))}
           </div>
         )}

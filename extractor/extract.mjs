@@ -103,15 +103,20 @@ function analyzeSource(stripped) {
   return { declCount, declLeaves }
 }
 
+/** A declaration opener with an OPTIONAL name (so `example`/anonymous reset too). */
+const DECL_KW_RE =
+  /^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|partial|unsafe|scoped|local|nonrec)\s+)*(theorem|lemma|def|instance|structure|inductive|abbrev|class|opaque|axiom|example)\b\s*([A-Za-z0-9_'.«»]+)?/
+
 /**
  * Line-accurate `sorry`/`admit` detection: scans the original source tracking
- * nested `/- … -/` block comments and `--` line comments, so we get the real
- * 1-based line numbers (not prose mentions). Returns the lines that hold a sorry.
+ * nested `/- … -/` and `--` comments (so prose never counts), and attributes
+ * each to its enclosing declaration. Returns `[{ line, name }]`.
  */
-function sorryLinesOf(src) {
+function sorriesOf(src) {
   const lines = src.split('\n')
   const out = []
   let depth = 0 // /- … -/ nesting
+  let decl = '—'
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
     let code = ''
@@ -135,9 +140,25 @@ function sorryLinesOf(src) {
         j++
       }
     }
-    if (/\b(sorry|admit)\b/.test(code)) out.push(i + 1)
+    const dm = DECL_KW_RE.exec(code)
+    if (dm) decl = dm[2] ? dm[2].split('.').pop().replace(/[«»]/g, '') : dm[1]
+    if (/\b(sorry|admit)\b/.test(code)) out.push({ line: i + 1, name: decl })
   }
   return out
+}
+
+/**
+ * The module docstring — the first `/-! … -/` block (Lean's module-doc form,
+ * distinct from the `/- Copyright … -/` header). Returns trimmed text or null.
+ */
+function moduleDoc(src) {
+  const m = src.match(/\/-!\s*([\s\S]*?)-\//)
+  if (!m) return null
+  const text = m[1]
+    .replace(/^[#\s]+/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return text ? text.slice(0, 400) : null
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +234,7 @@ function build() {
       const src = readFileSync(file, 'utf8')
       const stripped = stripComments(src)
       const { declCount, declLeaves } = analyzeSource(stripped)
-      const sorries = sorryLinesOf(src)
+      const sorries = sorriesOf(src)
 
       let bpCount = 0
       for (const leaf of declLeaves) if (bpLeaves.has(leaf)) bpCount++
@@ -226,10 +247,11 @@ function build() {
         group: groupOf(mod),
         path: relative(ROOT, file),
         loc: src.split('\n').length,
+        desc: moduleDoc(src),
         declCount,
         declNames: [...declLeaves].sort((a, b) => a.localeCompare(b)),
         sorryCount: sorries.length,
-        sorryLines: sorries,
+        sorries,
         status: sorries.length > 0 ? 'sorry' : 'clean',
         blueprintCount: bpCount,
         blueprint: bpCount > 0,

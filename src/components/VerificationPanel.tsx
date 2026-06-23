@@ -96,6 +96,19 @@ export function VerificationPanel({
           </div>
         </Section>
 
+        <Section title="Documentation">
+          <Bar value={report.docs.documented / report.docs.total} color={CLEAN} />
+          <div className="mt-1.5 text-[11px] text-[var(--ink-dim)]">
+            {report.docs.documented} / {report.docs.total} modules have a docstring
+            {report.docs.total - report.docs.documented > 0 && (
+              <span style={{ color: SORRY }}>
+                {' '}
+                · {report.docs.total - report.docs.documented} missing
+              </span>
+            )}
+          </div>
+        </Section>
+
         <Section title="Highest-impact sorries">
           <p className="mb-1.5 text-[10px] leading-snug text-[var(--ink-faint)]">
             Ranked by blast radius — modules transitively tainted. Fix these first.
