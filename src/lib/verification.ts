@@ -113,7 +113,12 @@ export interface VerificationReport {
    * progress now; a "blocked" sorry sits behind other sorries that must be
    * fixed first. Tells a verifier where to actually start.
    */
-  readiness: { ready: number; blocked: number }
+  readiness: {
+    ready: number
+    blocked: number
+    /** ids of the closeable-now sorry modules — the actionable frontier */
+    readyIds: string[]
+  }
   /**
    * Where the progress bar moves after one focused round: close exactly the
    * ready (closeable-now) sorries and see how far the stack advances and how
@@ -441,7 +446,11 @@ export function computeVerification(g: Graph): VerificationReport {
         umbrellaModules: [...umbrellaSet].sort((a, b) => a.localeCompare(b)),
       },
     },
-    readiness: { ready: readyCount, blocked: sorryIds.length - readyCount },
+    readiness: {
+      ready: readyCount,
+      blocked: sorryIds.length - readyCount,
+      readyIds: [...readySet].sort((a, b) => a.localeCompare(b)),
+    },
     forecast: {
       ready: readyCount,
       projectedClean,

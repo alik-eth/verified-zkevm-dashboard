@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
 import { C, libColor, type Graph, type GNode } from '#/lib/graph'
 
-type Filter = 'sorry' | 'uncovered'
+type Filter = 'sorry' | 'ready' | 'uncovered'
 type SortKey = 'sorryCount' | 'declCount'
 
 const FILTERS: Array<{ id: Filter; label: string }> = [
   { id: 'sorry', label: 'Has sorry' },
+  { id: 'ready', label: 'Ready to close' },
   { id: 'uncovered', label: 'Blueprint-uncovered' },
 ]
 
@@ -22,11 +23,14 @@ const SORTS: Array<{ id: SortKey; label: string }> = [
  */
 export function WorklistDrawer({
   graph,
+  readyIds,
   open,
   onSelect,
   onClose,
 }: {
   graph: Graph
+  /** closeable-now sorry modules (from the verification report) */
+  readyIds: string[]
   open: boolean
   onSelect: (moduleId: string) => void
   onClose: () => void
@@ -35,12 +39,17 @@ export function WorklistDrawer({
   const [sortKey, setSortKey] = useState<SortKey>('sorryCount')
 
   const rows = useMemo<GNode[]>(() => {
+    const ready = new Set(readyIds)
     const matches = (n: GNode) =>
-      filter === 'sorry' ? n.sorryCount > 0 : n.blueprint === false
+      filter === 'sorry'
+        ? n.sorryCount > 0
+        : filter === 'ready'
+          ? ready.has(n.id)
+          : n.blueprint === false
     return graph.nodes
       .filter(matches)
       .sort((a, b) => b[sortKey] - a[sortKey] || a.id.localeCompare(b.id))
-  }, [graph, filter, sortKey])
+  }, [graph, readyIds, filter, sortKey])
 
   if (!open) return null
 

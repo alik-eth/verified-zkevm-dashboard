@@ -218,6 +218,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
         <div className="absolute left-3 top-[140px] bottom-3 flex items-stretch">
           <WorklistDrawer
             graph={graph}
+            readyIds={verif.readiness.readyIds}
             open={worklistOpen}
             onSelect={focusModule}
             onClose={() => setWorklistOpen(false)}
