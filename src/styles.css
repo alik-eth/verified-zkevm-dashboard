@@ -211,6 +211,22 @@ body {
   color: var(--ink-faint);
 }
 
+/* --- keyboard focus visibility (a11y) -------------------------------------- */
+/* `:where()` keeps specificity at 0 so component rules still win on colour etc.,
+   while every interactive control gets a visible focus ring for keyboard users. */
+:where(button, a[href], [tabindex]):focus-visible {
+  outline: 2px solid var(--vcvio);
+  outline-offset: 2px;
+}
+:where(button, a, input):focus:not(:focus-visible) {
+  outline: none;
+}
+/* the search chip rings as a whole when its (outline:0) input is focused */
+.search.panel:focus-within {
+  outline: 2px solid var(--vcvio);
+  outline-offset: 1px;
+}
+
 /* --- KPI ------------------------------------------------------------------- */
 .kpi-num {
   font-family: var(--display);
