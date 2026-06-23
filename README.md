@@ -7,13 +7,21 @@ oracle-computation / crypto framework) and
 layer built on top of it). Both are vendored as pinned git submodules under
 `vendor/`.
 
+**Live:** [vzkevm.fly.dev](https://vzkevm.fly.dev) (Fly.io, scale-to-zero).
+
+First-time visitors get a one-screen explainer (what this is, the headline
+"% proven", and the colour key); it's shown once and reopenable from the **ⓘ**
+button. Any view — lens, drilled cluster, selection, search, open panel — is
+encoded in the URL, so the **share** button copies a deep link straight to
+what you're looking at.
+
 The graph is one data model viewed through four **lenses**:
 
 | Lens | What it shows |
 |------|---------------|
 | **Navigate** | Structural map — nodes coloured by library, sized by declaration count. |
 | **Architecture** | How ArkLib stacks on VCVio — a top-down layered import DAG with cross-library edges highlighted. |
-| **Progress** | Proof health — modules carrying `sorry`/`admit` flagged red. |
+| **Progress** | Transitive proof health — green = proven to the root, amber = rests on an unproven dependency, red = carries a `sorry`/`admit`. |
 | **Blueprint** | Modules referenced by ArkLib's leanblueprint `\lean{…}` macros. |
 
 You start in a **cluster overview** (~70 nodes), click a cluster to **drill

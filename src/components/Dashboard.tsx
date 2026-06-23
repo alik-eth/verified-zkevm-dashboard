@@ -13,6 +13,27 @@ import { DetailPanel, type Selection } from './DetailPanel'
 import { WorklistDrawer } from './WorklistDrawer'
 import { VerificationPanel } from './VerificationPanel'
 import { HelpOverlay } from './HelpOverlay'
+import { IntroOverlay } from './IntroOverlay'
+
+// First-visit explainer: shown once, tracked in localStorage so returning
+// visitors aren't interrupted. Guarded — storage can be unavailable/blocked.
+const INTRO_KEY = 'vz-intro-seen'
+function introSeen(): boolean {
+  if (typeof window === 'undefined') return true
+  try {
+    return window.localStorage.getItem(INTRO_KEY) === '1'
+  } catch {
+    return true
+  }
+}
+function markIntroSeen(): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(INTRO_KEY, '1')
+  } catch {
+    // storage unavailable (private mode / blocked) — non-fatal
+  }
+}
 
 // --- URL <-> view state ----------------------------------------------------
 // The whole view (lens, scope, selection, search, open drawer) lives in the
@@ -77,14 +98,39 @@ export function Dashboard({ graph }: { graph: Graph }) {
   const [worklistOpen, setWorklistOpen] = useState(urlInit.panel === 'worklist')
   const [tallyOpen, setTallyOpen] = useState(urlInit.panel === 'tally')
   const [helpOpen, setHelpOpen] = useState(false)
+  // Auto-show the explainer on a first, un-parameterised visit. A shared
+  // deep-link lands straight on its view (the sharer meant that, not the intro).
+  const [introOpen, setIntroOpen] = useState(() => {
+    const cameViaLink = !!(
+      urlInit.lensId ||
+      urlInit.granularity ||
+      urlInit.focusGroup ||
+      urlInit.selectedId ||
+      urlInit.search ||
+      urlInit.panel
+    )
+    return !introSeen() && !cameViaLink
+  })
   const searchRef = useRef<HTMLInputElement>(null)
 
   const lens = lensById(lensId)
+
+  function closeIntro() {
+    setIntroOpen(false)
+    markIntroSeen()
+  }
 
   // Keyboard layer: `?` toggles help; `/` focuses search; Escape closes the
   // help modal first, then progressively clears (search → selection → worklist).
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (introOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          closeIntro()
+        }
+        return
+      }
       if (helpOpen) {
         if (e.key === 'Escape') {
           e.preventDefault()
@@ -121,7 +167,7 @@ export function Dashboard({ graph }: { graph: Graph }) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [helpOpen, search, selectedId, worklistOpen, tallyOpen, focusGroup, granularity])
+  }, [introOpen, helpOpen, search, selectedId, worklistOpen, tallyOpen, focusGroup, granularity])
 
   // Mirror the view into the URL (replaceState — no history spam) so any state
   // is deep-linkable and the Share button has something to copy. The default
@@ -246,6 +292,18 @@ export function Dashboard({ graph }: { graph: Graph }) {
             <ShareButton />
             <button
               className="help-fab"
+              onClick={() => setIntroOpen(true)}
+              aria-label="What is this dashboard?"
+              title="What is this?"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
+                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                <path d="M12 11v5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="12" cy="7.4" r="1.1" fill="currentColor" />
+              </svg>
+            </button>
+            <button
+              className="help-fab"
               onClick={() => setHelpOpen(true)}
               aria-label="How to navigate"
               title="How to navigate (?)"
@@ -322,6 +380,11 @@ export function Dashboard({ graph }: { graph: Graph }) {
         </div>
       </div>
 
+      <IntroOverlay
+        open={introOpen}
+        onClose={closeIntro}
+        proofPercent={Math.round(verif.scope.proofProgress * 100)}
+      />
       <HelpOverlay open={helpOpen} onClose={() => setHelpOpen(false)} />
     </div>
   )
