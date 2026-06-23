@@ -363,6 +363,27 @@ function build() {
     n.outDegree = outDeg.get(n.id) || 0
   }
 
+  // Transitive verification status. A module is `sorry` if it has a local
+  // sorry/admit, `tainted` if its import closure reaches one (clean locally but
+  // resting on an unproven dependency), else `clean`. This is the same
+  // closure the dashboard tally takes, baked onto every node so the Progress
+  // lens colours by *transitive* cleanliness and matches the headline metric.
+  const importersOf = new Map()
+  for (const n of nodes.values()) importersOf.set(n.id, [])
+  for (const e of edges) importersOf.get(e.target)?.push(e.source)
+  const taintedSet = new Set()
+  const stack = []
+  for (const n of nodes.values()) if (n.sorryCount > 0) { taintedSet.add(n.id); stack.push(n.id) }
+  while (stack.length) {
+    const cur = stack.pop()
+    for (const imp of importersOf.get(cur) ?? []) {
+      if (!taintedSet.has(imp)) { taintedSet.add(imp); stack.push(imp) }
+    }
+  }
+  for (const n of nodes.values()) {
+    n.taint = n.sorryCount > 0 ? 'sorry' : taintedSet.has(n.id) ? 'tainted' : 'clean'
+  }
+
   const nodeList = [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id))
   return { nodeList, edges }
 }

@@ -11,7 +11,9 @@ function Home() {
 
   useEffect(() => {
     let alive = true
-    fetch('/graph.json')
+    // `no-cache` forces revalidation so a fresh `pnpm regen` always shows up,
+    // instead of the browser serving a stale graph.json from disk cache.
+    fetch('/graph.json', { cache: 'no-cache' })
       .then((r) => {
         if (!r.ok) throw new Error(`graph.json → HTTP ${r.status}`)
         return r.json()

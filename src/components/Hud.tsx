@@ -141,7 +141,8 @@ export function SearchBox({
 
 const LEGENDS: Record<LensId, Array<{ c: string; t: string }>> = {
   progress: [
-    { c: C.ok, t: 'clean' },
+    { c: C.ok, t: 'clean (proven closure)' },
+    { c: C.blueprint, t: 'depends on a sorry' },
     { c: C.bad, t: 'has sorry / admit' },
   ],
   navigate: MAIN_AREAS.map((a) => ({ c: areaColor(a), t: a })),
